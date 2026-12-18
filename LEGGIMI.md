@@ -3,7 +3,7 @@
 Programma didattico interattivo sulle tecniche di simulazione in statistica, di Marcello Chiodi.
 La versione originale, in Visual Basic, risale agli anni 1995–2003; questa è la sua riscrittura per il browser (2026).
 
-Novitù dicembre 2026: aggiunti alcuni moduli: GLM interattivi e IWLS passo-passo; introdotto anche sovradispersione
+Novità dicembre 2026: aggiunti alcuni moduli: GLM interattivi e IWLS passo-passo; introdotto anche sovradispersione
 Nella nuova versione, il browser ricorda l'ultima lingua utilizzata e parte con quella
 
 È disponibile anche in inglese, nella sottocartella `en`.
