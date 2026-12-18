@@ -3,9 +3,11 @@
 An interactive teaching program on simulation techniques in statistics, by Marcello Chiodi (Università di Palermo).
 The original version, written in Visual Basic, dates from 1995–2003; this is its rewrite for the web browser (2026), in Italian and English.
 
-The simulations show the individual samples and their estimates dynamically, compared with the true values of the parameters, as an intuitive way into sampling distributions, the central limit theorem and inference in regression.
+What's new, December 2026: new modules added: interactive GLMs and IWLS step by step; overdispersion is now handled too.
+In the new version, the browser remembers the last language used and starts in that language.
 
-## Opening it
+The simulations show the individual samples and their estimates dynamically, compared with the true values of the parameters, as an intuitive way into sampling distributions, the central limit theorem and inference in regression.
+Points can also be entered interactively for a linear regression and, in another module, for a GLM; in addition, the individual iterations of the IWLS method are shown graphically.## Opening it
 
 Every page is a single self-contained HTML file: nothing needs to be installed.
 
