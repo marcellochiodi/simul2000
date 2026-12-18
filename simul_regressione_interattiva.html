@@ -149,7 +149,7 @@ button[aria-pressed="true"]:not(.sw):not(.primary),button[aria-selected="true"]:
 <div class="layout">
   <section class="panel chart" aria-label="Piano dei dati">
     <div class="chart-head">
-      <span class="eq" id="eq">ŷ = a + b·x</span>
+      <span class="eq" id="eq">ŷ = b₀ + b₁·x</span>
       <span class="coord" id="coord">x = –; y = –</span>
     </div>
     <canvas id="plot" tabindex="0" role="application" aria-label="Piano dei dati: clic per aggiungere un punto, trascina per spostarlo, doppio clic per eliminarlo"></canvas>
@@ -360,7 +360,7 @@ function refresh() {
   const t = F && F.df > 0 && lv > 0 && lv < 1 ? qt(1 - (1 - lv) / 2, F.df) : NaN;
   if (F) F.t = t;
   $('eq').textContent = F && Number.isFinite(F.b) ? `ŷ = ${fmt(F.a, 3)} ${sgn(F.b, 3)}·x` : (F && F.degenerate ? 'tutte le x sono uguali: la retta non è determinata' : 'servono almeno due punti');
-  const rows = [['a, intercetta', F && fmt(F.a, 3)], ['b, coefficiente angolare', F && fmt(F.b, 3)], ['n, numero di punti', String(pts.length)],
+  const rows = [['b₀, intercetta', F && fmt(F.a, 3)], ['b₁, coefficiente angolare', F && fmt(F.b, 3)], ['n, numero di punti', String(pts.length)],
     ['s, scarto quadratico dei residui', F && fmt(F.s, 3)], ['r, correlazione', F && fmt(F.r, 3)], ['R²', F && fmt(F.r2, 3)],
     [`t (${F && F.df > 0 ? F.df : '–'} gradi di libertà)`, fmt(t, 3)], ['x̄; ȳ', F && Number.isFinite(F.mx) ? `${fmt(F.mx, 2)}; ${fmt(F.my, 2)}` : '–']];
   $('res').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v || '–'}</td></tr>`).join('');
@@ -527,6 +527,12 @@ window.__simul = { qt, pt, fitLS, get pts() { return pts; } };
   const h = document.getElementById('homelink'), l = document.getElementById('langlink');
   if (h) { h.href = A('BCLMYMGyTLT6g9K4GZN3cT'); h.target = '_blank'; h.rel = 'noopener'; }
   if (l) { l.href = A('45k8TqXv7dfncw67bqpHEp'); l.target = '_blank'; l.rel = 'noopener'; }
+})();</script>
+<script id="langmemo">(()=>{ // ricorda l’ultima lingua usata (memoria locale del browser, nessun cookie)
+  const K = 'simul2000-lang', L = document.documentElement.lang === 'en' ? 'en' : 'it';
+  try { localStorage.setItem(K, L); } catch (e) {}
+  const a = document.getElementById('langlink');
+  if (a) a.addEventListener('click', () => { try { localStorage.setItem(K, L === 'en' ? 'it' : 'en'); } catch (e) {} });
 })();</script>
 </body>
 </html>

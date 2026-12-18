@@ -183,5 +183,11 @@ document.querySelectorAll('details.mnav a').forEach(a=>a.addEventListener('click
   if (h) { h.href = A('BCLMYMGyTLT6g9K4GZN3cT'); h.target = '_blank'; h.rel = 'noopener'; }
   if (l) { l.href = A('C8i95QsW3D5SXxXMwKmGok'); l.target = '_blank'; l.rel = 'noopener'; }
 })();</script>
+<script id="langmemo">(()=>{ // ricorda l’ultima lingua usata (memoria locale del browser, nessun cookie)
+  const K = 'simul2000-lang', L = document.documentElement.lang === 'en' ? 'en' : 'it';
+  try { localStorage.setItem(K, L); } catch (e) {}
+  const a = document.getElementById('langlink');
+  if (a) a.addEventListener('click', () => { try { localStorage.setItem(K, L === 'en' ? 'it' : 'en'); } catch (e) {} });
+})();</script>
 </body>
 </html>

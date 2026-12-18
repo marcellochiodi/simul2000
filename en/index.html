@@ -30,8 +30,8 @@
 :root{
   --bg:#F5F6F8; --surface:#FFFFFF; --ink:#1D2229; --muted:#5F6875; --rule:#DDE1E6; --accent:#3C5A99;
   --hi:rgba(255,255,255,.8); --lo:rgba(0,0,0,.07); --drop:rgba(30,40,60,.12);
-  --t1:#E7ECF6; --t2:#EEF0F2; --t3:#F3EEDC; --t4:#F8E3E3; --t5:#FBE7D6; --t6:#FBF3C9; --t7:#E2F3E4; --t8:#DDF2F4; --t9:#F5E1F2; --t10:#E6E3F7; --t11:#EEF0F2; --t12:#EEF0F2;
-  --i1:#3C5A99; --i2:#5F6875; --i3:#8A6D1F; --i4:#B3261E; --i5:#B3561E; --i6:#8A7400; --i7:#2E7D3E; --i8:#1F7A85; --i9:#9B2F8C; --i10:#5A4BB5; --i11:#5F6875; --i12:#5F6875;
+  --t1:#E7ECF6; --t2:#EEF0F2; --t3:#F3EEDC; --t4:#F8E3E3; --t5:#FBE7D6; --t6:#FBF3C9; --t7:#E2F3E4; --t8:#DDF2F4; --t9:#F5E1F2; --t10:#E6E3F7; --t11:#EEF0F2; --t12:#EEF0F2; --t13:#DFF1EA; --t14:#FBEADB;
+  --i1:#3C5A99; --i2:#5F6875; --i3:#8A6D1F; --i4:#B3261E; --i5:#B3561E; --i6:#8A7400; --i7:#2E7D3E; --i8:#1F7A85; --i9:#9B2F8C; --i10:#5A4BB5; --i11:#5F6875; --i12:#5F6875; --i13:#1E7A5A; --i14:#B0521A;
   color-scheme:light; box-sizing:border-box;
   padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
 }
@@ -39,16 +39,16 @@
   :root:not([data-theme="light"]){
     --hi:rgba(255,255,255,.08); --lo:rgba(0,0,0,.35); --drop:rgba(0,0,0,.5);
     --bg:#15181D; --surface:#1D2128; --ink:#E6E9ED; --muted:#9AA3AF; --rule:#2F353F; --accent:#8FB0F0;
-    --t1:#222B3B; --t2:#23272E; --t3:#2C291F; --t4:#33221F; --t5:#33271E; --t6:#302C18; --t7:#1E2E22; --t8:#1B2D30; --t9:#2E1F2C; --t10:#25223A; --t11:#23272E; --t12:#23272E;
-    --i1:#8FB0F0; --i2:#B5BDC8; --i3:#E0C068; --i4:#FF8A80; --i5:#FFAB70; --i6:#EBD36A; --i7:#7FD891; --i8:#6FD3DE; --i9:#E890DA; --i10:#AFA4FF; --i11:#B5BDC8; --i12:#B5BDC8;
+    --t1:#222B3B; --t2:#23272E; --t3:#2C291F; --t4:#33221F; --t5:#33271E; --t6:#302C18; --t7:#1E2E22; --t8:#1B2D30; --t9:#2E1F2C; --t10:#25223A; --t11:#23272E; --t12:#23272E; --t13:#1B2E27; --t14:#33251B;
+    --i1:#8FB0F0; --i2:#B5BDC8; --i3:#E0C068; --i4:#FF8A80; --i5:#FFAB70; --i6:#EBD36A; --i7:#7FD891; --i8:#6FD3DE; --i9:#E890DA; --i10:#AFA4FF; --i11:#B5BDC8; --i12:#B5BDC8; --i13:#6FD8AE; --i14:#F2A66B;
     color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
   --hi:rgba(255,255,255,.08); --lo:rgba(0,0,0,.35); --drop:rgba(0,0,0,.5);
   --bg:#15181D; --surface:#1D2128; --ink:#E6E9ED; --muted:#9AA3AF; --rule:#2F353F; --accent:#8FB0F0;
-  --t1:#222B3B; --t2:#23272E; --t3:#2C291F; --t4:#33221F; --t5:#33271E; --t6:#302C18; --t7:#1E2E22; --t8:#1B2D30; --t9:#2E1F2C; --t10:#25223A; --t11:#23272E; --t12:#23272E;
-  --i1:#8FB0F0; --i2:#B5BDC8; --i3:#E0C068; --i4:#FF8A80; --i5:#FFAB70; --i6:#EBD36A; --i7:#7FD891; --i8:#6FD3DE; --i9:#E890DA; --i10:#AFA4FF; --i11:#B5BDC8; --i12:#B5BDC8;
+  --t1:#222B3B; --t2:#23272E; --t3:#2C291F; --t4:#33221F; --t5:#33271E; --t6:#302C18; --t7:#1E2E22; --t8:#1B2D30; --t9:#2E1F2C; --t10:#25223A; --t11:#23272E; --t12:#23272E; --t13:#1B2E27; --t14:#33251B;
+  --i1:#8FB0F0; --i2:#B5BDC8; --i3:#E0C068; --i4:#FF8A80; --i5:#FFAB70; --i6:#EBD36A; --i7:#7FD891; --i8:#6FD3DE; --i9:#E890DA; --i10:#AFA4FF; --i11:#B5BDC8; --i12:#B5BDC8; --i13:#6FD8AE; --i14:#F2A66B;
   color-scheme:dark;
 }
 *,*::before,*::after{box-sizing:inherit}
@@ -60,6 +60,9 @@ h1{font:400 clamp(2.2rem,5vw,3.4rem)/1.05 "IBM Plex Serif",Georgia,serif;margin:
 h1 em{font-style:italic;color:var(--accent)}
 .by{margin:.6rem 0 0;color:var(--muted);font-size:1.05rem}
 .lede{margin:1rem 0 0;max-width:60ch;font-size:1.05rem}
+.news{margin:.75rem 0 0;font-weight:600;font-size:1.02rem;color:var(--i14)}
+a.tile .marks{position:absolute;top:.5rem;right:.7rem;display:flex;gap:.45rem;align-items:center}
+a.tile .marks .num,a.tile .marks .new{position:static}
 .badge{font-variant-numeric:tabular-nums;color:var(--muted);font-size:.9rem;text-align:right;line-height:1.4}
 .badge b{display:block;font:500 1.6rem/1.1 "IBM Plex Serif",Georgia,serif;color:var(--ink)}
 h2{font:600 .85rem/1.3 "IBM Plex Sans",Arial,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:2.2rem 0 .8rem}
@@ -139,21 +142,19 @@ button[aria-pressed="true"]:not(.sw):not(.primary),button[aria-selected="true"]:
 </head>
 <body>
 <div class="wrap">
-<div class="topbar" style="justify-content:flex-end"><a class="langlink" id="langlink" href="../index.html" hreflang="it" lang="it">Italiano</a><a class="helpbtn" id="helplink" href="aiuto.html">? Help</a><div class="themesel" role="group" aria-label="Page background"><span>Background</span><button type="button" data-t="auto">automatic</button><button type="button" data-t="light">light</button><button type="button" data-t="dark">dark</button></div></div>
+<div class="topbar" style="justify-content:flex-end"><a class="langlink" id="langlink" href="../index.html?lang=it" hreflang="it" lang="it">Italiano</a><a class="helpbtn" id="helplink" href="aiuto.html">? Help</a><div class="themesel" role="group" aria-label="Page background"><span>Background</span><button type="button" data-t="auto">automatic</button><button type="button" data-t="light">light</button><button type="button" data-t="dark">dark</button></div></div>
 <header>
   <div>
     <h1>Simulations in <em>Statistics</em></h1>
     <p class="by">Simul2000 · an interactive teaching program by Marcello Chiodi</p>
     <p class="lede">Histograms, point clouds and fitted lines grow before your eyes as the simulations run: an intuitive way into sampling distributions, the central limit theorem and inference in regression.</p>
+    <p class="news">New: interactive GLMs and visualisation of the IWLS method in GLMs</p>
   </div>
   <div class="badge"><b>1995 – 2003</b>original version in Visual Basic<br><b style="margin-top:.5rem">2026</b>rewritten for the web</div>
 </header>
 
 <h2>Choose a module</h2>
 <nav class="grid" id="grid" aria-label="Modules"></nav>
-
-<h2>New module</h2>
-<nav class="grid" id="extra" aria-label="New module"></nav>
 
 <h2>A memento of the original version</h2>
 <nav class="grid" id="memo" aria-label="A memento of the original version"></nav>
@@ -163,7 +164,7 @@ button[aria-pressed="true"]:not(.sw):not(.primary),button[aria-selected="true"]:
     <h3>The program</h3>
     <blockquote>“A sort of statistics video game”, as a colleague put it on seeing it.</blockquote>
     <p>Simul2000 was born in the mid-1990s, refined in 2000 and last modified in 2003. It is not meant to replace statistical software for research: it favours graphics, to show the individual simulated samples and their estimates dynamically, compared with the true values of the parameters.</p>
-    <p>This version rebuilds the modules of the original for the browser, with the same teaching ideas, a few extensions and a module planned at the time but never finished: the comparison between the mean and the maximum likelihood estimator.</p>
+    <p>This version rebuilds the modules of the original for the browser, with the same teaching ideas, a few extensions and three new modules: the comparison between the arithmetic mean and the maximum likelihood estimator, the interactive GLM module and the module on the IWLS method step by step in GLMs.</p>
   </div>
   <div>
     <h3>How to use it</h3>
@@ -198,6 +199,8 @@ const ICON = {
   biv: svg('<ellipse cx="32" cy="22" rx="24" ry="11" transform="rotate(-24 32 22)"/><ellipse cx="32" cy="22" rx="12" ry="5" transform="rotate(-24 32 22)" opacity=".5"/><g fill="currentColor" stroke="none"><circle cx="22" cy="28" r="1.6"/><circle cx="28" cy="25" r="1.6"/><circle cx="36" cy="19" r="1.6"/><circle cx="42" cy="16" r="1.6"/><circle cx="31" cy="21" r="1.6"/><circle cx="18" cy="31" r="1.6"/><circle cx="46" cy="14" r="1.6"/></g>'),
   drag: svg('<path d="M6 40h52" opacity=".5"/><path d="M6 34 58 12" stroke-width="2.6"/><path d="M6 28c18-4 34-14 52-22M6 40c18-6 34-14 52-22" opacity=".45"/><g fill="currentColor" stroke="none"><rect x="12" y="27" width="5" height="5"/><rect x="27" y="22" width="5" height="5"/><rect x="44" y="14" width="5" height="5"/></g><path d="M47 30l4 9 2-4 4 2z" fill="currentColor" stroke="none"/>'),
   mv: svg('<path d="M6 20h52M6 41h52" opacity=".5"/><path d="M10 20c8-1 12-14 22-14s14 13 22 14"/><path d="M18 41c6-1 8-22 14-22s8 21 14 22"/>'),
+  iwls: svg('<ellipse cx="40" cy="24" rx="20" ry="11" transform="rotate(-28 40 24)" opacity=".4"/><ellipse cx="40" cy="24" rx="9" ry="4.5" transform="rotate(-28 40 24)" opacity=".7"/><path d="M6 6 22 10 30 20 37 23.5"/><g fill="currentColor" stroke="none"><circle cx="6" cy="6" r="2.4"/><circle cx="22" cy="10" r="2.4"/><circle cx="30" cy="20" r="2.4"/><circle cx="37" cy="23.5" r="2.4"/></g><path d="M40 20v8M36 24h8" stroke-width="2.2"/>'),
+  glmdrag: svg('<path d="M4 38C20 38 26 34 32 22S44 6 60 6" stroke-width="2.4"/><g fill="currentColor" stroke="none"><rect x="7" y="35" width="5" height="5"/><rect x="17" y="35" width="5" height="5"/><rect x="29" y="35" width="5" height="5"/><rect x="33" y="3" width="5" height="5"/><rect x="45" y="3" width="5" height="5"/><rect x="54" y="3" width="5" height="5"/></g><path d="M20 26l5-5M25 21h-4M25 21v4" stroke-width="1.8"/>'),
   book: svg('<path d="M32 9c-6-4-16-4-22-2v30c6-2 16-2 22 2 6-4 16-4 22-2V7c-6-2-16-2-22 2z"/><path d="M32 9v30" opacity=".6"/><path d="M16 15h10M16 21h10M38 15h10M38 21h10" opacity=".5"/>'),
   help: svg('<circle cx="32" cy="22" r="18"/><path d="M26 17c0-4 3-6 6-6s6 2 6 6c0 5-6 5-6 10" /><circle cx="32" cy="33" r="1.5" fill="currentColor" stroke="none"/>')
 };
@@ -213,23 +216,28 @@ const MODULES = [
   ['simul_regressione_interattiva.html', '45k8TqXv7dfncw67bqpHEp', 'Interactive linear regression', 'Points are added and dragged: the line and the confidence bands follow them.', 'drag']
 ];
 const EXTRA = [
-  ['simul_massima_verosimiglianza.html', 'EjrEU9wHH1Xtau76yPDFzf', 'Mean and maximum likelihood', 'The module left unfinished in 2003: two estimators of location compared.', 'mv', 'new']
+  ['simul_massima_verosimiglianza.html', 'EjrEU9wHH1Xtau76yPDFzf', 'Mean and maximum likelihood', 'The module left unfinished in 2003: two estimators of location compared.', 'mv', 'new'],
+  ['simul_iwls.html', null, 'IWLS step by step in GLMs', 'How a GLM is fitted: iteratively reweighted least squares, one step at a time, on simulated or your own data.', 'iwls', 'new', 13],
+  ['simul_glm_interattivo.html', null, 'Interactive GLM', 'Points are added and dragged: the logistic, Poisson or gamma curve, with its confidence band, is refitted while the point moves.', 'glmdrag', 'new', 14]
 ];
 const MEMO = [
   ['../helpsimul2003.pdf', null, 'The 2003 manual (in Italian)', 'The original guide, with screenshots of every module and the teaching ideas behind them.', 'book'],
   ['simul2000_guida.html', 'C8i95QsW3D5SXxXMwKmGok', 'The original online help', 'The texts of the Simul2000 WinHelp file, recovered and converted for the browser.', 'help']
 ];
-function tiles(list, box, start, offset) {
-  box.innerHTML = list.map(([file, id, title, desc, icon, flag], i) => {
-    const n = start + i, href = onClaude ? (id ? A(id) : null) : file, ext = onClaude && id;
-    const attrs = href ? `href="${href}"${ext ? ' target="_blank" rel="noopener"' : ''}` : `aria-disabled="true" title="Available in the program folder"`;
-    const mark = flag ? `<i class="new">${flag}</i>` : (offset ? '' : `<i class="num">${n}</i>`);
-    return `<a class="tile" ${attrs} style="--tile:var(--t${n});--ic:var(--i${n})">${ICON[icon]}<b>${title}</b><span>${desc}${!href ? ' (in the program folder)' : ''}</span>${mark}</a>`;
+// ordine del menu (numeri della vecchia disposizione): 1, 2, 10, 3, 4, 8, 7, 5, 9, 6, 12, 11; ogni modulo tiene il suo colore
+const NOTE = 'Available in the program folder', NOTE2 = 'in the program folder';
+const OLD = [...MODULES, ...EXTRA], COLS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14];
+const ORDER = [1, 2, 10, 3, 4, 8, 7, 5, 9, 6, 12, 11].map(k => [OLD[k - 1], COLS[k - 1]]);
+function tiles(list, box, numbered) {
+  box.innerHTML = list.map(([[file, id, title, desc, icon, flag], n], i) => {
+    const href = onClaude ? (id ? A(id) : null) : file, ext = onClaude && id;
+    const attrs = href ? `href="${href}"${ext ? ' target="_blank" rel="noopener"' : ''}` : `aria-disabled="true" title="${NOTE}"`;
+    const marks = (numbered ? `<i class="num">${i + 1}</i>` : '') + (flag ? `<i class="new">${flag}</i>` : '');
+    return `<a class="tile" ${attrs} style="--tile:var(--t${n});--ic:var(--i${n})">${ICON[icon]}<b>${title}</b><span>${desc}${!href ? ` (${NOTE2})` : ''}</span>${marks ? `<span class="marks">${marks}</span>` : ''}</a>`;
   }).join('');
 }
-tiles(MODULES, document.getElementById('grid'), 1, false);
-tiles(EXTRA, document.getElementById('extra'), 10, true);
-tiles(MEMO, document.getElementById('memo'), 11, true);
+tiles(ORDER, document.getElementById('grid'), true);
+tiles(MEMO.map((m, i) => [m, 11 + i]), document.getElementById('memo'), false);
 })();
 </script>
 <script>(()=>{const s=document.querySelector('.themesel'); if(!s||!window.simulTheme) return; const mark=()=>s.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.t===simulTheme.get()))); s.addEventListener('click',e=>{const b=e.target.closest('button'); if(b){simulTheme.set(b.dataset.t); mark();}}); mark();})();</script>
@@ -238,6 +246,12 @@ tiles(MEMO, document.getElementById('memo'), 11, true);
   const h = document.getElementById('homelink'), l = document.getElementById('langlink');
   if (h) { h.href = A('7LfJGBvPKHLBxjGFFReBT6'); h.target = '_blank'; h.rel = 'noopener'; }
   if (l) { l.href = A('BCLMYMGyTLT6g9K4GZN3cT'); l.target = '_blank'; l.rel = 'noopener'; }
+})();</script>
+<script id="langmemo">(()=>{ // ricorda l’ultima lingua usata (memoria locale del browser, nessun cookie)
+  const K = 'simul2000-lang', L = document.documentElement.lang === 'en' ? 'en' : 'it';
+  try { localStorage.setItem(K, L); } catch (e) {}
+  const a = document.getElementById('langlink');
+  if (a) a.addEventListener('click', () => { try { localStorage.setItem(K, L === 'en' ? 'it' : 'en'); } catch (e) {} });
 })();</script>
 </body>
 </html>

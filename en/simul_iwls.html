@@ -1,0 +1,1503 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// tema dello sfondo: automatico (come il sistema), chiaro o scuro; la scelta vale per tutte le pagine di Simul2000.
+// Le pagine chiedono il tema con matchMedia('(prefers-color-scheme: dark)'): qui la risposta tiene conto della scelta fatta
+(() => {
+  const KEY = 'simul2000-tema'; let pref = 'auto';
+  try { pref = localStorage.getItem(KEY) || 'auto'; } catch (e) {}
+  const real = window.matchMedia.bind(window), sys = real('(prefers-color-scheme: dark)'), listeners = new Set();
+  const dark = () => pref === 'dark' || (pref === 'auto' && sys.matches);
+  const apply = () => { const r = document.documentElement; if (pref === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', pref); };
+  const notify = () => { const ev = { matches: dark(), media: '(prefers-color-scheme: dark)' }; listeners.forEach(f => { try { f(ev); } catch (e) {} }); };
+  const fake = { media: '(prefers-color-scheme: dark)', onchange: null, get matches() { return dark(); },
+    addEventListener: (t, f) => listeners.add(f), removeEventListener: (t, f) => listeners.delete(f), addListener: f => listeners.add(f), removeListener: f => listeners.delete(f), dispatchEvent: () => true };
+  sys.addEventListener('change', () => { if (pref === 'auto') notify(); });
+  window.matchMedia = q => (/prefers-color-scheme:\s*dark/.test(q) ? fake : real(q));
+  window.simulTheme = { get: () => pref, set(v) { pref = v; try { localStorage.setItem(KEY, v); } catch (e) {} apply(); notify(); } };
+  apply();
+})();
+</script>
+
+<title>Simul2000 · IWLS step by step in GLMs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,500;1,400&family=IBM+Plex+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F5F6F8; --surface:#FFFFFF; --ink:#1D2229; --muted:#5F6875; --rule:#DDE1E6; --grid:#ECEFF2;
+  --truec:#C9372C; --lines:#2E9A4E; --est:#D9A400; --resid:#B23AA8; --obs:#4651C9; --pairs:#C9372C;
+  --accent:#3C5A99; --accent-ink:#FFFFFF; --btn:#EEF1F4; --btn-ink:#1D2229; --sel:#E8EEF9; --err:#B3261E; --textbg:#F0F2F5;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15181D; --surface:#1D2128; --ink:#E6E9ED; --muted:#9AA3AF; --rule:#2F353F; --grid:#262B33;
+    --truec:#FF6B5E; --lines:#4FCB7A; --est:#FFD24D; --resid:#E77ADF; --obs:#9AA5FF; --pairs:#FF7A6E;
+    --accent:#8FB0F0; --accent-ink:#11151B; --btn:#2A3039; --btn-ink:#E6E9ED; --sel:#25324A; --err:#FF8A80; --textbg:#181C22; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15181D; --surface:#1D2128; --ink:#E6E9ED; --muted:#9AA3AF; --rule:#2F353F; --grid:#262B33;
+  --truec:#FF6B5E; --lines:#4FCB7A; --est:#FFD24D; --resid:#E77ADF; --obs:#9AA5FF; --pairs:#FF7A6E;
+  --accent:#8FB0F0; --accent-ink:#11151B; --btn:#2A3039; --btn-ink:#E6E9ED; --sel:#25324A; --err:#FF8A80; --textbg:#181C22; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.5 "IBM Plex Sans","Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:88rem;margin:0 auto;padding:1.25rem 1.25rem 2.5rem}
+header{margin-bottom:.9rem}
+h1{font:500 1.6rem/1.2 "IBM Plex Serif",Georgia,serif;margin:0 0 .25rem}
+header p{margin:0;color:var(--muted);max-width:76ch}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:8px}
+h2{font:600 .95rem/1.3 "IBM Plex Sans",Arial,sans-serif;margin:0 0 .75rem}
+button{font:inherit;font-weight:500;border:1px solid var(--rule);background:var(--btn);color:var(--btn-ink);border-radius:6px;padding:.45rem .8rem;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.f{display:block;font-size:.88rem;color:var(--muted);margin:.6rem 0 .25rem}
+input[type=number],select,textarea{font:inherit;width:100%;padding:.35rem .5rem;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
+textarea{resize:vertical;min-height:2.6rem}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.row{display:flex;gap:.6rem;align-items:flex-end}
+.row > *{flex:1;min-width:0}
+.check{display:flex;gap:.5rem;align-items:center;font-size:.92rem;margin:.55rem 0 0;cursor:pointer}
+.check input{accent-color:var(--accent);width:1rem;height:1rem;margin:0;flex-shrink:0}
+.radio{display:flex;gap:.5rem;align-items:center;font-size:.92rem;margin:.35rem 0 0;cursor:pointer}
+.radio input{accent-color:var(--accent);margin:0;flex-shrink:0}
+.hint{color:var(--muted);font-size:.82rem;margin:.35rem 0 0}
+.err{color:var(--err);font-size:.85rem;margin:.5rem 0 0;min-height:1.2em}
+[hidden]{display:none !important}
+
+.setup{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;align-items:start}
+.setup .panel{padding:1rem 1.1rem}
+.setup h2 .sub{font-weight:400;color:var(--muted)}
+.formula{font:500 1.05rem/1.4 "IBM Plex Serif",Georgia,serif;margin:0 0 .4rem}
+.go{display:flex;justify-content:flex-end;gap:.6rem;margin-top:1rem}
+.go button{padding:.65rem 1.4rem}
+
+.toolbar{display:flex;align-items:center;gap:.5rem .6rem;flex-wrap:wrap;padding:.6rem .75rem;margin-bottom:.75rem}
+.toolbar .speed{display:flex;align-items:center;gap:.5rem;flex:1 1 14rem;min-width:12rem;max-width:22rem;margin-left:auto}
+.toolbar .speed span{font-size:.85rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.toolbar .count{font-variant-numeric:tabular-nums;font-weight:600;margin-left:.4rem}
+.progress{width:8rem;height:8px;background:var(--grid);border-radius:4px;overflow:hidden}
+.progress > i{display:block;height:100%;width:0;background:var(--accent)}
+.grid4{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.win{display:flex;flex-direction:column;min-width:0}
+.wtitle{display:flex;align-items:center;gap:.6rem;padding:.4rem .7rem;border-bottom:1px solid var(--rule);font-weight:600;font-size:.9rem;min-height:2.3rem}
+.wtitle .tabs{margin-left:auto;display:flex;gap:.25rem}
+.wtitle .tabs button{padding:.15rem .55rem;font-size:.78rem;line-height:1.1}
+.wtitle .tabs button[aria-selected="true"]{background:var(--sel);border-color:var(--accent)}
+.wbody{position:relative;height:min(38vh,21rem)}
+.wbody canvas{position:absolute;inset:0;width:100%;height:100%}
+.wfoot{display:flex;gap:.3rem .9rem;flex-wrap:wrap;color:var(--muted);font-size:.8rem;padding:.35rem .7rem .5rem}
+.wfoot i{display:inline-block;width:1rem;height:0;border-top:2.5px solid;margin-right:.3rem;vertical-align:.22rem}
+.wfoot b{display:inline-block;width:.6rem;height:.6rem;border-radius:50%;margin-right:.3rem;vertical-align:-.02rem}
+pre.text{margin:0;position:absolute;inset:0;overflow:auto;padding:.6rem .8rem;font:400 .82rem/1.45 "IBM Plex Mono",Menlo,Consolas,monospace;background:var(--textbg);color:var(--ink)}
+.dist{position:absolute;inset:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;padding:.3rem .2rem 0;gap:0 .2rem}
+.dist canvas{position:static;width:100%;height:100%;min-height:0}
+.dist table{grid-column:1/-1}
+.dist table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.8rem}
+.dist th,.dist td{padding:.15rem .4rem;text-align:right;border-top:1px solid var(--grid)}
+.dist th:first-child,.dist td:first-child{text-align:left}
+.dist thead th{color:var(--muted);font-weight:500}
+.foot{color:var(--muted);font-size:.82rem;margin-top:1rem;max-width:80ch}
+@media (max-width:70rem){ .setup{grid-template-columns:1fr 1fr} }
+@media (max-width:52rem){ .setup,.grid4{grid-template-columns:1fr} .wbody{height:17rem} .toolbar .speed{margin-left:0;max-width:none} }
+/* barra superiore: ritorno al menu e scelta dello sfondo */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:.6rem 1rem;flex-wrap:wrap;margin:0 0 1.1rem}
+a.home{display:inline-flex;align-items:center;gap:.5rem;font:600 1.02rem/1.2 "IBM Plex Sans","Helvetica Neue",Arial,sans-serif;color:var(--accent-ink,var(--surface,#fff));background:var(--accent,var(--title,#3C5A99));border:1px solid var(--accent,var(--title,#3C5A99));border-radius:8px;padding:.6rem 1.1rem;text-decoration:none;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+a.home:hover{filter:brightness(1.08)}
+a.home:active{transform:translateY(1px);box-shadow:none}
+a.home:focus-visible,.themesel button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.themesel{display:inline-flex;align-items:center;gap:.25rem;font-size:.85rem;color:var(--muted)}
+.themesel > span{margin-right:.35rem}
+.themesel button{font:inherit;font-size:.85rem;padding:.32rem .65rem;border:1px solid var(--rule);background:transparent;color:var(--ink);border-radius:6px;cursor:pointer}
+.themesel button[aria-pressed="true"]{background:var(--sel,rgba(60,90,153,.14));border-color:var(--accent,var(--title,#3C5A99));font-weight:600}
+/* cornice dell’applicazione, solo sugli schermi grandi: con lo sfondo scuro l’esterno è quasi nero e il bordo più chiaro */
+:root{--outer:color-mix(in srgb,var(--bg) 86%,var(--ink));--frame:var(--rule);--frame-sh:0 12px 40px rgba(0,0,0,.14);
+  --b-hi:rgba(255,255,255,.75);--b-lo:rgba(0,0,0,.07);--b-sh:rgba(20,30,50,.20);--field:#E1ECFB;--field-bd:#7A9CD2;--field-focus:#F2F7FE;--arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%232F4F8A' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--btn2:#D9E6F8;--btn2-ink:#1B2945;--btn2-bd:#A6BDE2}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--outer:#090B0E;--frame:#3E4654;--frame-sh:0 0 0 1px rgba(255,255,255,.03),0 18px 50px rgba(0,0,0,.7);
+  --b-hi:rgba(255,255,255,.10);--b-lo:rgba(0,0,0,.35);--b-sh:rgba(0,0,0,.6);--field:#22324B;--field-bd:#5C7DB4;--field-focus:#2A3D5C;--arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23A9C4F0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--btn2:#2A3B58;--btn2-ink:#E7EDF7;--btn2-bd:#4A5F86}}
+:root[data-theme="dark"]{--outer:#090B0E;--frame:#3E4654;--frame-sh:0 0 0 1px rgba(255,255,255,.03),0 18px 50px rgba(0,0,0,.7);
+  --b-hi:rgba(255,255,255,.10);--b-lo:rgba(0,0,0,.35);--b-sh:rgba(0,0,0,.6);--field:#22324B;--field-bd:#5C7DB4;--field-focus:#2A3D5C;--arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23A9C4F0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--btn2:#2A3B58;--btn2-ink:#E7EDF7;--btn2-bd:#4A5F86}
+@media (min-width:60rem){
+  body{background:var(--outer)}
+  .wrap{width:calc(100% - 2.5rem);background:var(--bg);border:1px solid var(--frame);border-radius:16px;box-shadow:var(--frame-sh);margin:1.25rem auto 1.5rem;padding-left:1.75rem;padding-right:1.75rem}
+}
+/* tutto ciò che si può premere ha l’aspetto di un pulsante; pannelli e tabelle restano piatti */
+button:not(.sw){background-image:linear-gradient(180deg,var(--b-hi),transparent 55%,var(--b-lo));border-bottom-width:2px;border-bottom-color:color-mix(in srgb,var(--ink) 28%,var(--rule));box-shadow:inset 0 1px 0 var(--b-hi),0 1px 3px var(--b-sh);transition:transform .08s ease,box-shadow .08s ease}
+button:not(.sw):hover:not(:disabled){transform:translateY(-1px);box-shadow:inset 0 1px 0 var(--b-hi),0 3px 7px var(--b-sh)}
+button:not(.sw):active:not(:disabled){transform:translateY(1px);box-shadow:inset 0 2px 4px var(--b-lo)}
+button:disabled{background-image:none;box-shadow:none;transform:none}
+@media (prefers-reduced-motion: reduce){button:not(.sw){transition:none}button:not(.sw):hover:not(:disabled),button:not(.sw):active:not(:disabled){transform:none}}
+/* i campi in cui si scrive o si sceglie un valore hanno uno sfondo grigio, come caselle */
+/* campi da compilare: azzurri con bordo blu, disegnati senza lo stile di sistema del browser */
+input[type=number],select,textarea{-webkit-appearance:none;appearance:none;background-color:var(--field);border:1.5px solid var(--field-bd);border-radius:6px;box-shadow:inset 0 1px 3px var(--b-lo);color:var(--ink)}
+input[type=number]{-moz-appearance:textfield}
+select{background-image:var(--arrow);background-repeat:no-repeat;background-position:right .6rem center;background-size:12px 8px;padding-right:2rem}
+input[type=number]:focus,select:focus,textarea:focus{background-color:var(--field-focus);border-color:var(--accent,#3C5A99)}
+/* pulsanti secondari colorati (azzurro chiaro, o blu scuro con lo sfondo scuro); quelli principali restano nel colore d’accento */
+button:not(.sw):not(.primary):not(:disabled){background-color:var(--btn2);color:var(--btn2-ink);border-color:var(--btn2-bd);border-bottom-color:color-mix(in srgb,var(--btn2-bd) 65%,var(--ink))}
+button[aria-pressed="true"]:not(.sw):not(.primary),button[aria-selected="true"]:not(.sw):not(.primary){background-color:var(--accent,#3C5A99);color:var(--accent-ink,var(--surface,#fff));border-color:var(--accent,#3C5A99)}
+/* pulsante per salvare l’immagine e messaggio temporaneo */
+.topbar .savebtn{margin-left:auto}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 1.2rem);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.6rem 1rem;border-radius:8px;font-size:.9rem;max-width:min(90vw,34rem);z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+/* OK ripetuto in cima al quadro delle scelte */
+.gotop{display:flex;align-items:center;gap:.5rem 1rem;flex-wrap:wrap;margin:0 0 1rem}
+.gotop button{padding:.7rem 1.5rem;font-size:1.02rem}
+.langlink{display:inline-flex;align-items:center;font:600 .9rem/1.2 "IBM Plex Sans",Arial,sans-serif;color:var(--accent,var(--title,#3C5A99));text-decoration:none;border:1.5px solid var(--accent,var(--title,#3C5A99));border-radius:6px;padding:.32rem .7rem}
+.langlink:hover{background:var(--sel,rgba(60,90,153,.12))}
+/* quattro finestre ridimensionabili: divisori trascinabili, bordo inferiore, finestra ingrandita */
+.winmax{margin-left:auto;padding:.1rem .45rem !important;font-size:.95rem !important;line-height:1}
+.wtitle .tabs + .winmax,.wtitle .winmax:only-child{margin-left:.4rem}
+.wtitle .tabs{margin-left:auto}
+.splitv,.splith,.bottomgrip{display:none;position:relative;touch-action:none}
+.splitv::after,.splith::after,.bottomgrip::after{content:"";position:absolute;background:var(--rule);border-radius:3px;transition:background .12s}
+.splitv:hover::after,.splith:hover::after,.bottomgrip:hover::after,.splitv:focus-visible::after,.splith:focus-visible::after,.bottomgrip:focus-visible::after,.dragging::after{background:var(--accent,#3C5A99)}
+.splitv:focus-visible,.splith:focus-visible,.bottomgrip:focus-visible{outline:none}
+.grid4.maxed{position:relative}
+.grid4.maxed > .win:not(.max){position:absolute;left:-10000px;top:0;width:320px;height:240px;visibility:hidden;pointer-events:none}
+@media (min-width:52.01rem){
+  .grid4.resizable{grid-template-columns:minmax(0,var(--c1,1fr)) 12px minmax(0,var(--c2,1fr));grid-template-rows:var(--r1,25rem) 12px var(--r2,25rem);gap:0}
+  .grid4.resizable > .win{min-height:0;overflow:hidden}
+  .grid4.resizable > .win .wbody{height:auto;flex:1 1 auto;min-height:0}
+  .grid4.resizable > .w1{grid-area:1/1/2/2}.grid4.resizable > .w2{grid-area:1/3/2/4}.grid4.resizable > .w3{grid-area:3/1/4/2}.grid4.resizable > .w4{grid-area:3/3/4/4}
+  .grid4.resizable > .splitv{display:block;grid-area:1/2/4/3;cursor:col-resize}
+  .grid4.resizable > .splitv::after{left:4px;width:4px;top:30%;height:40%}
+  .grid4.resizable > .splith{display:block;grid-area:2/1/3/4;cursor:row-resize}
+  .grid4.resizable > .splith::after{top:4px;height:4px;left:35%;width:30%}
+  .bottomgrip.on{display:block;height:14px;cursor:row-resize;margin-top:2px}
+  .bottomgrip.on::after{top:5px;height:4px;left:42%;width:16%}
+  .grid4.resizable.maxed > .win.max{grid-area:1/1/4/4}
+  .grid4.resizable.maxed > .splitv,.grid4.resizable.maxed > .splith{display:none}
+}
+@media (max-width:52rem){ .grid4.maxed > .win.max .wbody{height:70vh} }
+.helpbtn{display:inline-flex;align-items:center;gap:.3rem;font:600 .9rem/1.2 "IBM Plex Sans",Arial,sans-serif;color:var(--accent,#3C5A99);text-decoration:none;border:1.5px solid var(--accent,#3C5A99);border-radius:6px;padding:.32rem .7rem}
+.helpbtn:hover{background:var(--sel,rgba(60,90,153,.12))}
+.topbar .helpbtn{margin-left:auto}
+.topbar .helpbtn + .savebtn{margin-left:0}
+/* own data: file and text area */
+input[type=file]{font:inherit;font-size:.85rem;max-width:100%;color:var(--ink)}
+#datatext{font:400 .8rem/1.4 "IBM Plex Mono",Menlo,Consolas,monospace;min-height:7rem;white-space:pre;overflow:auto}
+.wbody canvas[hidden]{display:none}
+
+/* controllo dei dati */
+:root{--zbg:#7FA7D9;--zline:#24303F;--okc:#2E7D4F;--warnc:#9A6700}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--zbg:#6F95C6;--zline:#0B0E12;--okc:#6FD39A;--warnc:#F2C14E}}
+:root[data-theme="dark"]{--zbg:#6F95C6;--zline:#0B0E12;--okc:#6FD39A;--warnc:#F2C14E}
+.screenbar{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;padding:.6rem .8rem;margin-bottom:.9rem}
+.screenbar h2{flex:1 1 16rem;margin:0;font-size:1rem}
+.screen{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:.9rem}
+.screen .panel{padding:.9rem 1rem}.screen .wide{grid-column:1/-1}
+.screen h2{font-size:.95rem;margin:0 0 .6rem}
+@media (max-width:860px){.screen{grid-template-columns:1fr}}
+ul.checks{list-style:none;margin:0;padding:0;display:grid;gap:.5rem}
+ul.checks li{display:grid;grid-template-columns:1.1rem 1fr;gap:.5rem;font-size:.88rem;line-height:1.42}
+ul.checks .ic{font-weight:700;text-align:center;line-height:1.42}
+li.ok .ic{color:var(--okc)} li.warn .ic{color:var(--warnc)} li.err .ic{color:var(--err)} li.err{color:var(--err)}
+.verdict{margin:.9rem 0 0;padding:.55rem .7rem;border-radius:6px;font-weight:600;font-size:.9rem;border:1px solid var(--rule)}
+.verdict.ok{border-color:var(--okc)}.verdict.warn{border-color:var(--warnc)}.verdict.err{border-color:var(--err);color:var(--err)}
+.scbox{position:relative;height:310px}.scbox canvas{position:absolute;inset:0;width:100%;height:100%}
+.preview{overflow:auto;max-height:24rem;border:1px solid var(--rule);border-radius:6px}
+table.pv{border-collapse:collapse;font:400 .78rem/1.35 "IBM Plex Mono",Menlo,Consolas,monospace;white-space:nowrap;width:max-content;min-width:100%}
+table.pv th,table.pv td{padding:.22rem .6rem;border-bottom:1px solid var(--rule);text-align:right}
+table.pv th{position:sticky;top:0;background:var(--surface);font-family:"IBM Plex Sans",Arial,sans-serif;font-weight:600}
+table.pv th:first-child,table.pv td:first-child{color:var(--muted);text-align:left}
+table.pv .sel{background:var(--sel)}
+table.pv tr.sum td{color:var(--muted)} table.pv tr.sum.first td{border-top:2px solid var(--rule)}
+table.pv tr.gap td{text-align:center;color:var(--muted);font-style:italic}
+.tag{display:inline-block;font:600 .68rem/1.3 "IBM Plex Sans",Arial,sans-serif;background:var(--accent);color:var(--accent-ink);border-radius:4px;padding:0 .3rem;margin-left:.35rem;vertical-align:1px}
+.vsbox{font-size:.85rem;margin:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="topbar"><a class="home" id="homelink" href="index.html">← Main menu</a><a class="langlink" id="langlink" href="../simul_iwls.html" hreflang="it" lang="it">Italiano</a><a class="helpbtn" id="helplink" href="aiuto_iwls.html">? Help</a><button type="button" class="savebtn" id="saveimg" title="Save a PNG image with the charts, the parameters and the results">Save image</button><div class="themesel" role="group" aria-label="Page background"><span>Background</span><button type="button" data-t="auto">automatic</button><button type="button" data-t="light">light</button><button type="button" data-t="dark">dark</button></div></div>
+<header>
+  <h1 id="title">IWLS step by step in GLMs: fitting by iteratively reweighted least squares</h1>
+  <p id="subtitle">At each step the weights wᵢ and the working response zᵢ are computed, the weighted least squares line of z on x is fitted and used as the new linear predictor, until the deviance stops changing.</p>
+</header>
+
+<!-- ================= SETUP ================= -->
+<section id="setup" aria-label="Choice of the model and of the data">
+  <div class="gotop" style="grid-column:1/-1"><button type="button" class="primary" id="oktop">OK ▶</button><span class="hint" style="margin:0">or change the choices below first</span></div>
+  <div class="setup">
+    <div class="panel">
+      <h2>Model (exponential family and link)</h2>
+      <label class="radio"><input type="radio" name="fam" value="pois" checked> Poisson, log link</label>
+      <label class="radio"><input type="radio" name="fam" value="qpois"> Poisson with overdispersion: quasi-likelihood, log link</label>
+      <label class="radio"><input type="radio" name="fam" value="nb"> Negative binomial, log link</label>
+      <label class="radio"><input type="radio" name="fam" value="binom"> Binomial, logit link (logistic regression)</label>
+      <label class="radio"><input type="radio" name="fam" value="gamma"> Gamma, log link</label>
+      <p class="formula" id="formula" style="margin-top:.9rem"></p>
+      <p class="hint" id="famhint"></p>
+      <h2 style="margin-top:1.1rem">Starting point of the algorithm</h2>
+      <label class="radio"><input type="radio" name="st" value="mean" checked> μᵢ = mean of y (intercept-only model)</label>
+      <label class="radio"><input type="radio" name="st" value="glm"> starting values of glm() in R (from the data)</label>
+      <label class="radio"><input type="radio" name="st" value="user"> chosen values of b₀ and b₁</label>
+      <div class="row" id="userbox" hidden>
+        <div><label class="f" for="s0">starting b₀</label><input type="number" id="s0" value="0" step="any"></div>
+        <div><label class="f" for="s1">starting b₁</label><input type="number" id="s1" value="0" step="any"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Data</h2>
+      <label class="radio"><input type="radio" name="src" value="sim" checked> simulated from a known model</label>
+      <label class="radio"><input type="radio" name="src" value="own"> your own data (from a file or pasted), checked before fitting</label>
+      <div id="simbox">
+        <div class="row">
+          <div><label class="f" for="b0">true β₀</label><input type="number" id="b0" value="1.3" step="any"></div>
+          <div><label class="f" for="b1">true β₁</label><input type="number" id="b1" value="-0.4" step="any"></div>
+        </div>
+        <div class="row" id="nbsimbox">
+          <div><label class="f" for="simdist">distribution of the simulated counts</label><select id="simdist"><option value="pois">Poisson</option><option value="nb">negative binomial (overdispersed)</option></select></div>
+          <div id="thbox" hidden><label class="f" for="simtheta">θ of the negative binomial: Var(y) = μ + μ²/θ</label><input type="number" id="simtheta" value="2" step="any" min="0.05" max="1000"></div>
+        </div>
+        <div id="alphabox" hidden><label class="f" for="alpha">shape parameter α of the gamma</label><input type="number" id="alpha" value="3" step="any" min="0.1" max="1000"></div>
+        <div class="row">
+          <div><label class="f" for="xmin">minimum x</label><input type="number" id="xmin" value="1" step="any"></div>
+          <div><label class="f" for="xmax">maximum x</label><input type="number" id="xmax" value="5" step="any"></div>
+          <div><label class="f" for="n">number n of observations</label><input type="number" id="n" value="150" min="5" max="5000" step="1"></div>
+        </div>
+        <p class="hint">The x values are drawn at random, uniform between the minimum and the maximum.</p>
+        <div class="row" style="margin-top:.2rem">
+          <div><label class="f" for="seed">Initial seed</label><input type="number" id="seed" value="9168865"></div>
+          <div style="flex:0 0 auto"><button id="newseed" type="button">New seed</button></div>
+        </div>
+      </div>
+      <div id="ownbox" hidden>
+        <label class="f" for="file">text file (.csv, .txt) with a header row</label>
+        <input type="file" id="file" accept=".csv,.txt,.tsv,.dat,text/plain,text/csv">
+        <label class="f" for="datatext">or paste the data here (columns separated by commas, semicolons, tabs or spaces)</label>
+        <textarea id="datatext" rows="6" spellcheck="false" placeholder="x,y&#10;1.2,3&#10;2.5,1&#10;…"></textarea>
+        <p class="hint" id="datainfo"></p>
+        <div class="row">
+          <div><label class="f" for="ycol">response y</label><select id="ycol"></select></div>
+          <div><label class="f" for="xcol">covariate x</label><select id="xcol"></select></div>
+        </div>
+        <label class="f" for="wcol">prior weights (for the binomial: number of trials; y is then a proportion)</label><select id="wcol"></select>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Algorithm and display</h2>
+      <div class="row">
+        <div><label class="f" for="eps">tolerance on the deviance</label>
+          <select id="eps"><option value="1e-4">10⁻⁴</option><option value="1e-6">10⁻⁶</option><option value="1e-8" selected>10⁻⁸ (as in glm)</option><option value="1e-10">10⁻¹⁰</option></select></div>
+        <div><label class="f" for="maxit">maximum number of steps</label><input type="number" id="maxit" value="25" min="1" max="100" step="1"></div>
+      </div>
+      <p class="hint">The algorithm stops when |D<sub>k</sub> − D<sub>k−1</sub>| / (|D<sub>k</sub>| + 0.1) is below the tolerance: this is the criterion of glm() in R.</p>
+      <label class="check"><input type="checkbox" id="showtrue" checked> show the true mean (simulated data only)</label>
+      <label class="f" for="palette">Colours</label>
+      <select id="palette" aria-label="Colour scheme">
+        <option value="orig">Original Simul2000</option>
+        <option value="cb">Colour-blind friendly</option>
+      </select>
+    </div>
+  </div>
+  <p class="err" id="err" role="alert"></p>
+  <div class="go"><button class="primary" id="ok">Confirm data</button></div>
+</section>
+
+<!-- ================= CHECKING YOUR OWN DATA ================= -->
+<section id="screen" hidden aria-label="Checking the data">
+  <div class="panel screenbar">
+    <button id="screenback">◀ Choices</button>
+    <h2 id="screentitle">Checking the data</h2>
+    <button id="startit" class="primary">Start the iterations ▶</button>
+    <button id="startq" class="primary" hidden>Quasi-Poisson ▶</button>
+    <button id="startnb" class="primary" hidden>Negative binomial ▶</button>
+    <button id="topois" class="primary" hidden>Switch to the Poisson ▶</button>
+  </div>
+  <div class="screen">
+    <section class="panel" aria-label="Results of the checks">
+      <h2>Checking the data for the chosen model</h2>
+      <ul class="checks" id="checks"></ul>
+      <p class="verdict" id="verdict" role="status"></p>
+    </section>
+    <section class="panel" aria-label="Graph of the data">
+      <h2>The data: y against x</h2>
+      <div class="scbox"><canvas id="scv" role="img" aria-label="Scatter plot of y against x"></canvas></div>
+    </section>
+    <section class="panel wide" aria-label="Preview of the table read">
+      <h2>The table read (first rows and summary of the columns)</h2>
+      <div class="preview" id="preview"></div>
+      <p class="hint">If the columns or the numbers are not the expected ones, check the column separator and the decimal mark in the file.</p>
+    </section>
+  </div>
+</section>
+
+<!-- ================= THE FOUR WINDOWS ================= -->
+<section id="run" hidden aria-label="Iterations of the algorithm">
+  <div class="panel toolbar">
+    <button id="back">Choices</button>
+    <button id="reset">Restart</button>
+    <button id="prevstep" title="Back to the previous step">◀ Back</button>
+    <button id="gen" class="primary">Step ▶</button>
+    <button id="go">Start</button>
+    <button id="all">Complete</button>
+    <label class="check vsbox" title="In the first two graphs: observed against fitted means, and working response against the new linear predictor"><input type="checkbox" id="versus"> fitted values on the horizontal axis</label>
+    <span class="count" id="count"></span>
+    <div class="progress" aria-hidden="true"><i id="bar"></i></div>
+    <div class="speed"><span>‹‹ slower</span><input type="range" id="speed" min="1" max="10" value="3" aria-label="Speed: steps per second"><span>faster ››</span><span id="speedval"></span></div>
+  </div>
+  <div class="grid4">
+    <section class="panel win" aria-label="Data and estimated means">
+      <div class="wtitle" id="t1">data</div>
+      <div class="wbody"><canvas id="w1" role="img" aria-label="Data and curves of the mean estimated at each step"></canvas></div>
+      <div class="wfoot" id="f1"></div>
+    </section>
+    <section class="panel win" aria-label="Working response">
+      <div class="wtitle" id="t2">working response</div>
+      <div class="wbody"><canvas id="w2" role="img" aria-label="Working response z, with points as large as the weight, and weighted least squares line"></canvas></div>
+      <div class="wfoot" id="f2"></div>
+    </section>
+    <section class="panel win" aria-label="Path of the estimates">
+      <div class="wtitle" id="t3">path of the estimates</div>
+      <div class="wbody"><canvas id="w3" role="img" aria-label="Path of the estimates (b0, b1) on the contour lines of the deviance"></canvas></div>
+      <div class="wfoot" id="f3"></div>
+    </section>
+    <section class="panel win" aria-label="Iterations and deviance">
+      <div class="wtitle"><span id="t4">iterations table</span>
+        <div class="tabs" role="tablist"><button role="tab" id="tabText" aria-selected="true">Iterations<br>table</button><button role="tab" id="tabDev" aria-selected="false">Deviance<br>plot</button></div>
+      </div>
+      <div class="wbody">
+        <pre class="text" id="text" tabindex="0"></pre>
+        <canvas id="w4" hidden role="img" aria-label="Deviance at each step"></canvas>
+      </div>
+    </section>
+  </div>
+  <p class="foot" id="runfoot">“Step ▶” runs one iteration; “Start” runs them one after the other at the chosen speed; “Complete” goes to convergence; “◀ Back” and “Restart” go back to review the steps. The Enter key is the same as “Start”. With “fitted values on the horizontal axis” the first two graphs show y against μ̂ and z against the new predictor η̂, as when there is more than one covariate.</p>
+</section>
+
+<p class="foot">Iteratively reweighted least squares (IWLS) coincides with Fisher scoring, and with the Newton-Raphson method when the link is canonical (Poisson with log, binomial with logit). With wᵢ = (dμᵢ/dηᵢ)² / V(μᵢ) and zᵢ = ηᵢ + (yᵢ − μᵢ) dηᵢ/dμᵢ, the new vector of estimates is b = (X′WX)⁻¹X′Wz. The final standard errors come from φ(X′WX)⁻¹, with φ = 1 for Poisson and binomial and φ estimated by the Pearson statistic for the gamma, as in summary.glm in R. The contour lines in the third window are those of the deviance D(b₀, b₁); the three coloured ones, D = D̂ + φ·χ²₂(p), bound the approximate confidence regions of level 50%, 90% and 99%.</p>
+</div>
+
+<script>
+(() => {
+'use strict';
+const EN = document.documentElement.lang === 'en';
+const LOC = EN ? 'en-GB' : 'it-IT';
+const $ = id => document.getElementById(id);
+const fmt = (x, d) => Number.isFinite(x) ? x.toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−') : '–';
+const fmtp = x => x.toLocaleString(LOC, { maximumFractionDigits: 4 }).replace('-', '−');
+const fnum = (x, d = 4) => Number.isFinite(x) ? (EN ? x.toFixed(d) : x.toFixed(d).replace('.', ',')) : '–';
+const fsig = (x, s = 6) => { if (!Number.isFinite(x)) return '–'; const a = Math.abs(x), d = a === 0 ? s - 1 : Math.max(0, Math.min(10, s - 1 - Math.floor(Math.log10(a)))); return fnum(x, d); };
+const pad = (s, w) => String(s).padStart(w);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const radio = name => document.querySelector(`input[name="${name}"]:checked`).value;
+const num = id => parseFloat(String($(id).value).replace(',', '.'));
+
+// ================= testi =================
+const TX = EN ? {
+  fam: { pois: 'Poisson', binom: 'binomial', gamma: 'gamma', qpois: 'quasi-Poisson', nb: 'negative binomial' },
+  formula: { pois: 'log μ = β₀ + β₁x', binom: 'log(μ / (1 − μ)) = β₀ + β₁x', gamma: 'log μ = β₀ + β₁x', qpois: 'log μ = β₀ + β₁x,   Var(y) = φ μ', nb: 'log μ = β₀ + β₁x,   Var(y) = μ + μ²/θ' },
+  hint: { qpois: 'Counts with overdispersion. The iterations and the estimates are the same as for the Poisson; the dispersion φ is estimated by the Pearson statistic and the standard errors are multiplied by √φ̂.',
+    nb: 'Counts with overdispersion. At each step one weighted least squares iteration for β with θ fixed, then the maximum likelihood estimate of θ given the new means. Weights wᵢ = μᵢ/(1 + μᵢ/θ), working response as for the Poisson.',
+    pois: 'Counts. Canonical link: IWLS coincides with the Newton-Raphson method. Weights wᵢ = μᵢ, working response zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ.',
+    binom: 'Responses 0/1 (or proportions with the number of trials as weights). Canonical link. Weights wᵢ = μᵢ(1 − μᵢ), working response zᵢ = ηᵢ + (yᵢ − μᵢ)/(μᵢ(1 − μᵢ)).',
+    gamma: 'Positive responses. With the log link the weights are all equal, wᵢ = 1, and zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ: each step is an ordinary least squares fit of z on x.' },
+  wz: { qpois: 'wᵢ = μᵢ   zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ', nb: 'wᵢ = μᵢ/(1 + μᵢ/θ)   zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ', pois: 'wᵢ = μᵢ   zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ', binom: 'wᵢ = μᵢ(1 − μᵢ)   zᵢ = ηᵢ + (yᵢ − μᵢ)/(μᵢ(1 − μᵢ))', gamma: 'wᵢ = 1   zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ' },
+  errB: 'Choose the true values of β₀ and β₁.', errX: 'The minimum x must be smaller than the maximum.', errN: 'The number of observations must be between 5 and 5,000.',
+  errA: 'The shape parameter α must be between 0.1 and 1,000.', errBig: m => `With these values the mean reaches ${m}: reduce β₀, β₁ or the range of x.`,
+  errMaxit: 'The maximum number of steps must be between 1 and 100.', errS: 'Choose the starting values of b₀ and b₁.',
+  errNoData: 'Load a file or paste the data, with at least two numeric columns.', errSame: 'Choose two different columns for y and x.',
+  errFew: 'At least 3 complete observations are needed.', errXc: 'x must take at least two different values.',
+  errPois: 'For the Poisson model y must contain non-negative integers.', errBin: 'For the binomial model y must be 0/1, or a proportion between 0 and 1.',
+  errGam: 'For the gamma model y must be positive.', errW: 'The weights must be non-negative.',
+  dataInfo: (r, c, k, skip) => `${r} rows, ${c} columns (${k} numeric)${skip ? `; ${skip} incomplete or non-numeric rows ignored` : ''}.`,
+  none: '(none)', col: j => `column ${j}`,
+  title: (f) => `IWLS step by step in GLMs: ${f.short || f.name}, ${f.link} link`,
+  short: { pois: 'Poisson', binom: 'binomial', gamma: 'gamma', qpois: 'quasi-Poisson', nb: 'negative binomial' },
+  subSim: (n, b0, b1, a, th) => `${n} observations simulated with β₀ = ${b0}, β₁ = ${b1}${a ? `, α = ${a}` : ''}${th ? ` from a negative binomial with θ = ${th}` : ''}.`,
+  subOwn: (n, y, x) => `${n} observations; response ${y}, covariate ${x}.`,
+  count: (k, K, conv) => `step ${k} of ${K}${k === K ? (conv ? ' · converged' : ' · NOT converged') : ''}`,
+  t1: k => k === 0 ? 'data and starting mean' : `data and mean estimated at step ${k}`,
+  t2: k => k === 0 ? 'working response for step 1' : `step ${k}: weighted least squares of z on x`,
+  t3: 'path of the estimates on the deviance', t4a: 'iterations table', t4b: 'deviance plot',
+  f1: (sim) => `<span><i style="border-color:${C.s0};border-top-style:dashed"></i>start</span><span><i style="border-color:${C.lines}"></i>earlier steps</span><span><i style="border-color:${C.est}"></i>current step</span>${sim ? `<span><i style="border-color:${C.truec}"></i>true mean</span>` : ''}<span><b style="background:${C.obs}"></b>observed values</span>`,
+  f2: fam => `<span><b style="background:${C.obs}"></b>zᵢ (area ∝ weight wᵢ)</span><span><i style="border-color:${C.s0};border-top-style:dashed"></i>previous η</span><span><i style="border-color:${C.est}"></i>new η = WLS line</span><span>${TX.wz[fam]}</span>`,
+  f3: (sim, reg) => `<span><i style="border-color:${C.grid2}"></i>deviance contours</span>${reg ? `<span><i style="border-color:${C.lines}"></i>50%</span><span><i style="border-color:${C.est}"></i>90%</span><span><i style="border-color:${C.truec}"></i>99% confidence regions</span>` : ''}${sim ? '<span>× true value</span>' : ''}${reg ? '<span>+ final estimate</span>' : ''}`,
+  stepLab: 'step', start: 'start', none0: 'press “Step ▶”: the weighted least squares line of z on x will become the new linear predictor',
+  txt: {
+    head: (f) => `IWLS (Fisher scoring) for a GLM: ${f.name} family, ${f.link} link`,
+    dataSim: (n, b0, b1, a, th) => `data: ${n} observations simulated with beta0 = ${b0}, beta1 = ${b1}${a ? `, alpha = ${a}` : ''}${th ? ` (negative binomial, theta = ${th})` : ''}`,
+    dataOwn: (n, y, x, w) => `data: ${n} observations; y = ${y}, x = ${x}${w ? `, prior weights = ${w}` : ''}`,
+    startMean: m => `start: mu_i = mean of y = ${m} for every i`, startGlm: f => `start: mu_i from the data, as in glm(): ${f}`,
+    startUser: (a, b) => `start: b0 = ${a}, b1 = ${b}`,
+    glmStart: { qpois: 'mu_i = y_i + 0.1', nb: 'mu_i = y_i + 0.1', pois: 'mu_i = y_i + 0.1', binom: 'mu_i = (w_i y_i + 0.5)/(w_i + 1)', gamma: 'mu_i = y_i' },
+    colsNB: '  step          b0           b1        theta     -2 log L',
+    qdisp: (p, s) => `dispersion phi = X2/d.f. = ${p}: standard errors of the Poisson multiplied by sqrt(phi) = ${s}`,
+    theta: (t, s) => `theta = ${t} (std. error ${s});  Var(y) = mu + mu^2/theta`, thInf: 'theta tends to infinity: no overdispersion, the negative binomial reduces to the Poisson.',
+    nbll: (l, a) => `-2 log L = ${l};  AIC = ${a}`, devTh: 'deviances computed with the estimated theta',
+    cmpPois: (l, a, lr, p) => `Poisson: -2 log L = ${l}, AIC = ${a}\nlikelihood ratio test of the Poisson: LR = ${lr}, p ${p} (half chi2 with 1 d.f., theta on the boundary)`,
+    cols: '  step          b0           b1      deviance', conv: k => `Converged after ${k} steps.`, noconv: k => `NOT converged after ${k} steps.`,
+    diverge: k => `The algorithm diverges at step ${k}: the deviance is no longer finite. Try another starting point.`,
+    coef: 'Coefficients:', ch: '           estimate    std. error', zv: { pois: '  z value', binom: '  z value', gamma: '  t value', qpois: '  t value', nb: '  z value' },
+    disp: d => `dispersion phi = ${d}`, alpha: (a, b) => `shape alpha: 1/phi = ${a};  maximum likelihood: ${b}`,
+    devs: (d0, d, df) => `null deviance ${d0};  residual deviance ${d} on ${df} d.f.`,
+    sep: 'Fitted probabilities numerically 0 or 1:\nthe maximum likelihood estimate probably does not exist (separation).',
+    pending: 'press “Step ▶” to run the first iteration'
+  },
+  devAx: 'deviance', stepAx: 'step', diverged: 'diverges',
+  muAx: 'fitted mean', etaAx: 'new linear predictor η',
+  t1f: k => k === 0 ? 'observed values and starting mean' : `observed against fitted at step ${k}`,
+  t2f: k => k === 0 ? 'working response for step 1' : `step ${k}: z against the new linear predictor`,
+  f1f: () => `<span><b style="background:${C.obs}"></b>observed values</span><span><i style="border-color:${C.est}"></i>bisector y = μ̂</span>`,
+  f2f: fam => `<span><b style="background:${C.zbg}"></b>zᵢ (area ∝ weight wᵢ)</span><span><i style="border-color:${C.est}"></i>bisector z = η̂ (the WLS fit)</span><span>${TX.wz[fam]}</span>`,
+  sc: {
+    used: (n, N) => `${n} rows used out of ${N}.`, dropped: k => `${k} row${k > 1 ? 's' : ''} with missing or non-numeric values in the chosen columns ${k > 1 ? 'were' : 'was'} left out.`,
+    rowsList: r => ` (rows ${r})`,
+    poisBad: (k, r) => `${k} value${k > 1 ? 's' : ''} of y ${k > 1 ? 'are' : 'is'} negative or not integer${r}: the model needs counts.`,
+    poisZero: 'All the y are 0: the estimate does not exist.',
+    pois01: 'y takes only the values 0 and 1: perhaps the logistic model is more suitable.',
+    poisOk: (a, b, m) => `y: counts from ${a} to ${b}, mean ${m}.`,
+    binBad: (k, r) => `${k} value${k > 1 ? 's' : ''} of y ${k > 1 ? 'are' : 'is'} outside the interval from 0 to 1${r}.`,
+    binAll: v => `All the y are ${v}: the estimate does not exist.`,
+    binProp: 'y contains proportions, but no number of trials was chosen as weight: each proportion counts as a single trial. The estimates are fine, the standard errors are not.',
+    binInt: 'With these weights, weight × y is not always an integer: check that the weights are the numbers of trials.',
+    binOk01: (n0, n1) => `y: ${n0} zeros and ${n1} ones.`, binOkProp: (a, b) => `y: proportions from ${a} to ${b}.`,
+    gamBad: (k, r) => `${k} value${k > 1 ? 's' : ''} of y ${k > 1 ? 'are' : 'is'} not positive${r}: the gamma model needs positive responses.`,
+    gamCount: 'y takes only a few integer values: it looks like a count, perhaps the Poisson model is more suitable.',
+    gamOk: (a, b, cv) => `y: positive, from ${a} to ${b}; coefficient of variation ${cv}.`,
+    wNeg: (k, r) => `${k} weight${k > 1 ? 's are' : ' is'} negative${r}.`, wZero: k => `${k} observation${k > 1 ? 's have' : ' has'} weight 0 and will not count.`,
+    xConst: 'x always takes the same value: the slope cannot be estimated.',
+    x2: 'x takes only two values: the model compares two groups, and the curves can be read only at those two points.',
+    xOk: (a, b, k) => `x: from ${a} to ${b}, ${k} different values.`,
+    lev: (k, v) => `${k} observation${k > 1 ? 's have' : ' has'} x far from the others (high leverage: ${v}); ${k > 1 ? 'they are' : 'it is'} circled in the graph.`,
+    levOk: 'No observation with x far from the others.',
+    small: n => `Only ${n} observations: the approximations behind the standard errors are not reliable.`,
+    events: k => `Few events: the less frequent outcome occurs only ${k} times.`,
+    sepFull: 'Complete separation: all the zeros are on one side of x and all the ones on the other. The maximum likelihood estimate does not exist; you can go on to see how the algorithm diverges.',
+    sepQuasi: 'Quasi-complete separation: zeros and ones overlap only at one value of x. The estimates may not exist or be very large.',
+    big: n => `${n} observations: the calculations will be slower.`, tooBig: 'More than 50,000 observations: too many for this module.',
+    noconv: 'Starting from the data, the algorithm does not converge in 50 steps.',
+    over: (phi, X2, df, p) => `Overdispersion: φ̂ = X²/d.f. = ${phi} (X² = ${X2} on ${df} d.f., p ${p}). The variance is larger than the model allows: the estimates are still valid, but the standard errors computed with φ = 1 are too small. A negative binomial or quasi-likelihood model would be more suitable.`,
+    under: (phi, X2, df, p) => `Underdispersion: φ̂ = ${phi} (X² = ${X2} on ${df} d.f., p ${p}): the variance is smaller than the model allows, and the standard errors are too large.`,
+    dispOk: phi => `No sign of overdispersion: φ̂ = X²/d.f. = ${phi}, computed on the fitted model.`,
+    zeros: (o, e) => `More zeros than expected: ${o} observed, ${e} expected under the fitted model.`,
+    ok: 'The data can be used: press “Start the iterations ▶”.', warn: 'The data can be used, with the warnings marked ▲.', err: 'The data cannot be used for this model: correct the points marked ■ in the choices.',
+    pvType: 'type', pvMiss: 'missing', pvMin: 'min', pvMax: 'max', num: 'numeric', text: 'text', distinct: k => `${k} distinct`, more: (k) => `… and ${k} more columns`, moreRows: k => `… ${k} more rows`,
+    tagY: 'y', tagX: 'x', tagW: 'weight',
+    startLbl: 'Start the iterations ▶', contPois: 'Go on with the Poisson ▶',
+    overChoose: 'Significant overdispersion: go on with the Poisson (standard errors too small), or choose quasi-likelihood or the negative binomial.',
+    qOk: (p, s) => `Dispersion φ̂ = X²/d.f. = ${p}: the standard errors of the Poisson will be multiplied by √φ̂ = ${s}.`,
+    qNoOver: p => `No significant overdispersion (φ̂ = ${p}): the quasi-Poisson gives practically the same results as the Poisson.`,
+    nbOk: (t, s, lr, p) => `Negative binomial: θ̂ = ${t} (std. error ${s}); test of the Poisson against the negative binomial: LR = ${lr}, p ${p}.`,
+    nbInf: 'θ̂ tends to infinity: the data show no overdispersion and the negative binomial reduces to the Poisson. Use the Poisson.',
+    nbNoconv: 'The preliminary fit of the negative binomial does not converge: the model cannot be fitted to these data.',
+    qNoconv: 'The preliminary fit does not converge: the model cannot be fitted to these data.',
+    toPois: 'Switch to the Poisson ▶'
+  },
+  blockNoconv: 'The algorithm does not converge with these choices: change the starting point or the data.',
+  nbInfRun: 'θ̂ tends to infinity: the simulated data show no overdispersion. Choose the Poisson, or simulate from a negative binomial.',
+  errTh: 'θ of the negative binomial must be between 0.05 and 1,000.', devAxNB: '−2 log L', f3nb: 'contours computed with the final θ̂',
+  saveNote: ''
+} : {
+  fam: { pois: 'di Poisson', binom: 'binomiale', gamma: 'gamma', qpois: 'quasi-Poisson', nb: 'binomiale negativa' },
+  formula: { pois: 'log μ = β₀ + β₁x', binom: 'log(μ / (1 − μ)) = β₀ + β₁x', gamma: 'log μ = β₀ + β₁x', qpois: 'log μ = β₀ + β₁x,   Var(y) = φ μ', nb: 'log μ = β₀ + β₁x,   Var(y) = μ + μ²/θ' },
+  hint: { qpois: 'Conteggi con sovradispersione. Le iterazioni e le stime sono quelle della Poisson; la dispersione φ si stima con la statistica di Pearson e gli errori standard vengono moltiplicati per √φ̂.',
+    nb: 'Conteggi con sovradispersione. A ogni passo un’iterazione dei minimi quadrati pesati per β, con θ fisso, e poi la stima di massima verosimiglianza di θ con le nuove medie. Pesi wᵢ = μᵢ/(1 + μᵢ/θ), risposta di lavoro come nella Poisson.',
+    pois: 'Conteggi. Legame canonico: l’IWLS coincide con il metodo di Newton-Raphson. Pesi wᵢ = μᵢ, risposta di lavoro zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ.',
+    binom: 'Risposte 0/1 (oppure proporzioni, con il numero di prove come peso). Legame canonico. Pesi wᵢ = μᵢ(1 − μᵢ), risposta di lavoro zᵢ = ηᵢ + (yᵢ − μᵢ)/(μᵢ(1 − μᵢ)).',
+    gamma: 'Risposte positive. Con il legame log i pesi sono tutti uguali, wᵢ = 1, e zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ: ogni passo è una regressione ordinaria di z su x.' },
+  wz: { qpois: 'wᵢ = μᵢ   zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ', nb: 'wᵢ = μᵢ/(1 + μᵢ/θ)   zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ', pois: 'wᵢ = μᵢ   zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ', binom: 'wᵢ = μᵢ(1 − μᵢ)   zᵢ = ηᵢ + (yᵢ − μᵢ)/(μᵢ(1 − μᵢ))', gamma: 'wᵢ = 1   zᵢ = ηᵢ + (yᵢ − μᵢ)/μᵢ' },
+  errB: 'Scegli i valori veri di β₀ e β₁.', errX: 'La x minima deve essere minore della massima.', errN: 'Il numero di osservazioni deve essere fra 5 e 5.000.',
+  errA: 'Il parametro di forma α deve essere fra 0,1 e 1.000.', errBig: m => `Con questi valori la media arriva a ${m}: riduci β₀, β₁ o l’intervallo delle x.`,
+  errMaxit: 'Il numero massimo di passi deve essere fra 1 e 100.', errS: 'Scegli i valori iniziali di b₀ e b₁.',
+  errNoData: 'Carica un file o incolla i dati, con almeno due colonne numeriche.', errSame: 'Scegli due colonne diverse per y e per x.',
+  errFew: 'Servono almeno 3 osservazioni complete.', errXc: 'La x deve avere almeno due valori diversi.',
+  errPois: 'Per il modello di Poisson la y deve contenere interi non negativi.', errBin: 'Per il modello binomiale la y deve valere 0 o 1, oppure essere una proporzione fra 0 e 1.',
+  errGam: 'Per il modello gamma la y deve essere positiva.', errW: 'I pesi non possono essere negativi.',
+  dataInfo: (r, c, k, skip) => `${r} righe, ${c} colonne (${k} numeriche)${skip ? `; ${skip} righe incomplete o non numeriche saranno ignorate` : ''}.`,
+  none: '(nessuno)', col: j => `colonna ${j}`,
+  title: (f) => `IWLS passo passo nei GLM: ${f.short || f.name}, legame ${f.link}`,
+  short: { pois: 'Poisson', binom: 'binomiale', gamma: 'gamma', qpois: 'quasi-Poisson', nb: 'binomiale negativa' },
+  subSim: (n, b0, b1, a, th) => `${n} osservazioni simulate con β₀ = ${b0}, β₁ = ${b1}${a ? `, α = ${a}` : ''}${th ? ` da una binomiale negativa con θ = ${th}` : ''}.`,
+  subOwn: (n, y, x) => `${n} osservazioni; risposta ${y}, covariata ${x}.`,
+  count: (k, K, conv) => `passo ${k} di ${K}${k === K ? (conv ? ' · convergenza raggiunta' : ' · convergenza NON raggiunta') : ''}`,
+  t1: k => k === 0 ? 'dati e media di partenza' : `dati e media stimata al passo ${k}`,
+  t2: k => k === 0 ? 'risposta di lavoro per il passo 1' : `passo ${k}: minimi quadrati pesati di z su x`,
+  t3: 'percorso delle stime sulla devianza', t4a: 'tavola delle iterazioni', t4b: 'grafico delle devianze',
+  f1: (sim) => `<span><i style="border-color:${C.s0};border-top-style:dashed"></i>partenza</span><span><i style="border-color:${C.lines}"></i>passi precedenti</span><span><i style="border-color:${C.est}"></i>passo attuale</span>${sim ? `<span><i style="border-color:${C.truec}"></i>media vera</span>` : ''}<span><b style="background:${C.obs}"></b>valori osservati</span>`,
+  f2: fam => `<span><b style="background:${C.obs}"></b>zᵢ (area ∝ peso wᵢ)</span><span><i style="border-color:${C.s0};border-top-style:dashed"></i>η precedente</span><span><i style="border-color:${C.est}"></i>nuovo η = retta dei minimi quadrati pesati</span><span>${TX.wz[fam]}</span>`,
+  f3: (sim, reg) => `<span><i style="border-color:${C.grid2}"></i>curve di livello della devianza</span>${reg ? `<span><i style="border-color:${C.lines}"></i>50%</span><span><i style="border-color:${C.est}"></i>90%</span><span><i style="border-color:${C.truec}"></i>99% regioni di confidenza</span>` : ''}${sim ? '<span>× valore vero</span>' : ''}${reg ? '<span>+ stima finale</span>' : ''}`,
+  stepLab: 'passo', start: 'partenza', none0: 'premi “Passo ▶”: la retta dei minimi quadrati pesati di z su x diventerà il nuovo predittore lineare',
+  txt: {
+    head: (f) => `IWLS (scoring di Fisher) per un GLM: famiglia ${f.name}, legame ${f.link}`,
+    dataSim: (n, b0, b1, a, th) => `dati: ${n} osservazioni simulate con beta0 = ${b0}, beta1 = ${b1}${a ? `, alfa = ${a}` : ''}${th ? ` (binomiale negativa, theta = ${th})` : ''}`,
+    dataOwn: (n, y, x, w) => `dati: ${n} osservazioni; y = ${y}, x = ${x}${w ? `, pesi a priori = ${w}` : ''}`,
+    startMean: m => `partenza: mu_i = media di y = ${m} per ogni i`, startGlm: f => `partenza: mu_i dai dati, come in glm(): ${f}`,
+    startUser: (a, b) => `partenza: b0 = ${a}, b1 = ${b}`,
+    glmStart: { qpois: 'mu_i = y_i + 0,1', nb: 'mu_i = y_i + 0,1', pois: 'mu_i = y_i + 0,1', binom: 'mu_i = (w_i y_i + 0,5)/(w_i + 1)', gamma: 'mu_i = y_i' },
+    colsNB: ' passo          b0           b1        theta     -2 log L',
+    qdisp: (p, s) => `dispersione phi = X2/g.d.l. = ${p}: errori standard della Poisson moltiplicati per sqrt(phi) = ${s}`,
+    theta: (t, s) => `theta = ${t} (errore std. ${s});  Var(y) = mu + mu^2/theta`, thInf: 'theta tende all’infinito: nessuna sovradispersione, la binomiale negativa si riduce alla Poisson.',
+    nbll: (l, a) => `-2 log L = ${l};  AIC = ${a}`, devTh: 'devianze calcolate con il theta stimato',
+    cmpPois: (l, a, lr, p) => `Poisson: -2 log L = ${l}, AIC = ${a}\ntest del rapporto di verosimiglianza per la Poisson: LR = ${lr}, p ${p} (metà di chi2 con 1 g.d.l., theta al bordo)`,
+    cols: ' passo          b0           b1      devianza', conv: k => `Convergenza raggiunta dopo ${k} passi.`, noconv: k => `Convergenza NON raggiunta dopo ${k} passi.`,
+    diverge: k => `L’algoritmo diverge al passo ${k}: la devianza non è più finita. Prova un’altra partenza.`,
+    coef: 'Coefficienti:', ch: '              stima   errore std.', zv: { pois: '     z', binom: '     z', gamma: '     t', qpois: '     t', nb: '     z' },
+    disp: d => `dispersione phi = ${d}`, alpha: (a, b) => `forma alfa: 1/phi = ${a};  massima verosimiglianza: ${b}`,
+    devs: (d0, d, df) => `devianza nulla ${d0};  devianza residua ${d} con ${df} g.d.l.`,
+    sep: 'Probabilità stimate numericamente 0 o 1:\nla stima di massima verosimiglianza probabilmente non esiste (separazione).',
+    pending: 'premi “Passo ▶” per eseguire la prima iterazione'
+  },
+  devAx: 'devianza', stepAx: 'passo', diverged: 'diverge',
+  muAx: 'media stimata', etaAx: 'nuovo predittore lineare η',
+  t1f: k => k === 0 ? 'valori osservati e media di partenza' : `osservati contro stimati al passo ${k}`,
+  t2f: k => k === 0 ? 'risposta di lavoro per il passo 1' : `passo ${k}: z contro il nuovo predittore lineare`,
+  f1f: () => `<span><b style="background:${C.obs}"></b>valori osservati</span><span><i style="border-color:${C.est}"></i>bisettrice y = μ̂</span>`,
+  f2f: fam => `<span><b style="background:${C.zbg}"></b>zᵢ (area ∝ peso wᵢ)</span><span><i style="border-color:${C.est}"></i>bisettrice z = η̂ (la stima dei minimi quadrati pesati)</span><span>${TX.wz[fam]}</span>`,
+  sc: {
+    used: (n, N) => `${n} righe usate su ${N}.`, dropped: k => k > 1 ? `${k} righe con valori mancanti o non numerici nelle colonne scelte sono state escluse.` : `Una riga con valori mancanti o non numerici nelle colonne scelte è stata esclusa.`,
+    rowsList: r => ` (righe ${r})`,
+    poisBad: (k, r) => k > 1 ? `${k} valori di y sono negativi o non interi${r}: il modello richiede conteggi.` : `Un valore di y è negativo o non intero${r}: il modello richiede conteggi.`,
+    poisZero: 'Tutte le y valgono 0: la stima non esiste.',
+    pois01: 'La y vale solo 0 e 1: forse è più adatto il modello logistico.',
+    poisOk: (a, b, m) => `y: conteggi da ${a} a ${b}, media ${m}.`,
+    binBad: (k, r) => k > 1 ? `${k} valori di y sono fuori dall’intervallo fra 0 e 1${r}.` : `Un valore di y è fuori dall’intervallo fra 0 e 1${r}.`,
+    binAll: v => `Tutte le y valgono ${v}: la stima non esiste.`,
+    binProp: 'La y contiene proporzioni, ma non è stato scelto il numero di prove come peso: ogni proporzione conta come una sola prova. Le stime vanno bene, gli errori standard no.',
+    binInt: 'Con questi pesi, peso × y non è sempre intero: controlla che i pesi siano i numeri di prove.',
+    binOk01: (n0, n1) => `y: ${n0} zeri e ${n1} uni.`, binOkProp: (a, b) => `y: proporzioni da ${a} a ${b}.`,
+    gamBad: (k, r) => k > 1 ? `${k} valori di y non sono positivi${r}: il modello gamma richiede risposte positive.` : `Un valore di y non è positivo${r}: il modello gamma richiede risposte positive.`,
+    gamCount: 'La y assume pochi valori interi: sembra un conteggio, forse è più adatto il modello di Poisson.',
+    gamOk: (a, b, cv) => `y: positiva, da ${a} a ${b}; coefficiente di variazione ${cv}.`,
+    wNeg: (k, r) => k > 1 ? `${k} pesi sono negativi${r}.` : `Un peso è negativo${r}.`, wZero: k => k > 1 ? `${k} osservazioni hanno peso 0 e non contano.` : `Un’osservazione ha peso 0 e non conta.`,
+    xConst: 'La x assume sempre lo stesso valore: la pendenza non si può stimare.',
+    x2: 'La x assume solo due valori: il modello confronta due gruppi, e le curve si leggono solo in quei due punti.',
+    xOk: (a, b, k) => `x: da ${a} a ${b}, ${k} valori diversi.`,
+    lev: (k, v) => k > 1 ? `${k} osservazioni hanno la x lontana dalle altre (alta leva: ${v}); sono cerchiate nel grafico.` : `Un’osservazione ha la x lontana dalle altre (alta leva: ${v}); è cerchiata nel grafico.`,
+    levOk: 'Nessuna osservazione con la x lontana dalle altre.',
+    small: n => `Solo ${n} osservazioni: le approssimazioni su cui si basano gli errori standard sono poco affidabili.`,
+    events: k => `Pochi eventi: il risultato meno frequente compare solo ${k} volte.`,
+    sepFull: 'Separazione completa: tutti gli zeri stanno da una parte della x e tutti gli uni dall’altra. La stima di massima verosimiglianza non esiste; si può procedere per vedere come l’algoritmo diverge.',
+    sepQuasi: 'Separazione quasi completa: zeri e uni si sovrappongono solo in un valore della x. Le stime potrebbero non esistere o essere molto grandi.',
+    big: n => `${n} osservazioni: i calcoli saranno più lenti.`, tooBig: 'Più di 50.000 osservazioni: troppe per questo modulo.',
+    noconv: 'Partendo dai dati, l’algoritmo non converge in 50 passi.',
+    over: (phi, X2, df, p) => `Sovradispersione: φ̂ = X²/g.d.l. = ${phi} (X² = ${X2} con ${df} g.d.l., p ${p}). La varianza è maggiore di quella prevista dal modello: le stime restano valide, ma gli errori standard calcolati con φ = 1 sono troppo piccoli. Sarebbe più adatta una binomiale negativa o un modello di quasi-verosimiglianza.`,
+    under: (phi, X2, df, p) => `Sottodispersione: φ̂ = ${phi} (X² = ${X2} con ${df} g.d.l., p ${p}): la varianza è minore di quella prevista dal modello, e gli errori standard sono troppo grandi.`,
+    dispOk: phi => `Nessun segno di sovradispersione: φ̂ = X²/g.d.l. = ${phi}, calcolato sul modello stimato.`,
+    zeros: (o, e) => `Più zeri del previsto: ${o} osservati, ${e} attesi secondo il modello stimato.`,
+    ok: 'I dati si possono usare: premi «Inizia le iterazioni ▶».', warn: 'I dati si possono usare, tenendo conto degli avvertimenti segnati con ▲.', err: 'Con questi dati il modello non si può stimare: correggi nelle scelte i punti segnati con ■.',
+    pvType: 'tipo', pvMiss: 'mancanti', pvMin: 'min', pvMax: 'max', num: 'numerica', text: 'testo', distinct: k => `${k} valori diversi`, more: (k) => `… e altre ${k} colonne`, moreRows: k => `… altre ${k} righe`,
+    tagY: 'y', tagX: 'x', tagW: 'peso',
+    startLbl: 'Inizia le iterazioni ▶', contPois: 'Continua con la Poisson ▶',
+    overChoose: 'Sovradispersione significativa: continua con la Poisson (errori standard troppo piccoli), oppure scegli la quasi-verosimiglianza o la binomiale negativa.',
+    qOk: (p, s) => `Dispersione φ̂ = X²/g.d.l. = ${p}: gli errori standard della Poisson verranno moltiplicati per √φ̂ = ${s}.`,
+    qNoOver: p => `Nessuna sovradispersione significativa (φ̂ = ${p}): la quasi-Poisson dà in pratica gli stessi risultati della Poisson.`,
+    nbOk: (t, s, lr, p) => `Binomiale negativa: θ̂ = ${t} (errore std. ${s}); test della Poisson contro la binomiale negativa: LR = ${lr}, p ${p}.`,
+    nbInf: 'θ̂ tende all’infinito: i dati non mostrano sovradispersione e la binomiale negativa si riduce alla Poisson. Usa la Poisson.',
+    nbNoconv: 'L’adattamento preliminare della binomiale negativa non converge: con questi dati il modello non si può stimare.',
+    qNoconv: 'L’adattamento preliminare non converge: con questi dati il modello non si può stimare.',
+    toPois: 'Passa alla Poisson ▶'
+  },
+  blockNoconv: 'Con queste scelte l’algoritmo non converge: cambia la partenza o i dati.',
+  nbInfRun: 'θ̂ tende all’infinito: i dati simulati non mostrano sovradispersione. Scegli la Poisson, oppure simula da una binomiale negativa.',
+  errTh: 'Il θ della binomiale negativa deve essere fra 0,05 e 1.000.', devAxNB: '−2 log L', f3nb: 'curve di livello calcolate con il θ̂ finale',
+  _end: 0
+};
+
+// ================= generatore di base =================
+// congruenziale moltiplicativo di Park e Miller: a = 48271, m = 2^31 − 1
+let state = 1, spare = null;
+function setSeed(s) { state = (Math.abs(Math.floor(s)) % 2147483646) + 1; spare = null; }
+function unif() { state = (state * 48271) % 2147483647; return state / 2147483647; }
+function upos() { let u; do u = unif(); while (u <= 0 || u >= 1); return u; }
+function rnorm() { if (spare !== null) { const z = spare; spare = null; return z; } const r = Math.sqrt(-2 * Math.log(upos())), t = 2 * Math.PI * unif(); spare = r * Math.sin(t); return r * Math.cos(t); }
+function rgamma1(a) { if (a < 1) return rgamma1(a + 1) * Math.pow(upos(), 1 / a); const d = a - 1 / 3, c = 1 / Math.sqrt(9 * d);
+  for (;;) { let x, v; do { x = rnorm(); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = upos(); if (u < 1 - 0.0331 * x ** 4) return d * v; if (Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v; } }
+function rpois(mu) { if (mu > 500) return Math.max(0, Math.round(mu + Math.sqrt(mu) * rnorm())); const u = unif(); let k = 0, p = Math.exp(-mu), F = p; while (u > F && k < 5000) { k++; p *= mu / k; F += p; } return k; }
+function digamma(x) { let r = 0; while (x < 6) { r -= 1 / x; x += 1; } const f = 1 / (x * x); return r + Math.log(x) - 0.5 / x - f * (1 / 12 - f * (1 / 120 - f * (1 / 252 - f * (1 / 240 - f / 132)))); }
+function trigamma(x) { let r = 0; while (x < 6) { r += 1 / (x * x); x += 1; } const f = 1 / (x * x); return r + 1 / x + f / 2 + (1 / x) * f * (1 / 6 - f * (1 / 30 - f * (1 / 42 - f / 30))); }
+
+// ================= famiglie: legame, varianza, devianza =================
+const EPS = 2.220446e-16;
+const expit = e => { const t = Math.max(-30, Math.min(30, e)); return 1 / (1 + Math.exp(-t)); };
+const xlogy = (y, r) => y > 0 ? y * Math.log(r) : 0;
+const FAM = {
+  pois: { link: 'log', lf: Math.log, inv: e => Math.exp(Math.min(e, 700)), dmu: m => Math.max(m, EPS), V: m => m,
+    dev: (y, m, w) => 2 * w * (xlogy(y, y / m) - (y - m)), mstart: (y) => y + 0.1 },
+  binom: { link: 'logit', lf: p => Math.log(p / (1 - p)), inv: expit, dmu: m => Math.max(m * (1 - m), EPS), V: m => m * (1 - m),
+    dev: (y, m, w) => 2 * w * (xlogy(y, y / m) + xlogy(1 - y, (1 - y) / (1 - m))), mstart: (y, w) => (w * y + 0.5) / (w + 1) },
+  gamma: { link: 'log', lf: Math.log, inv: e => Math.exp(Math.min(e, 700)), dmu: m => Math.max(m, EPS), V: m => m * m,
+    dev: (y, m, w) => -2 * w * (Math.log(y / m) - (y - m) / m), mstart: (y) => y, estPhi: true },
+  // quasi-Poisson: le iterazioni della Poisson, con φ stimato
+  qpois: { link: 'log', lf: Math.log, inv: e => Math.exp(Math.min(e, 700)), dmu: m => Math.max(m, EPS), V: m => m,
+    dev: (y, m, w) => 2 * w * (xlogy(y, y / m) - (y - m)), mstart: (y) => y + 0.1, estPhi: true },
+  // binomiale negativa: Var(y) = μ + μ²/θ; θ è aggiornato dall’algoritmo
+  nb: { link: 'log', lf: Math.log, inv: e => Math.exp(Math.min(e, 700)), dmu: m => Math.max(m, EPS), V: m => m + m * m / FAM.nb.theta,
+    dev: (y, m, w) => { const t = FAM.nb.theta; return 2 * w * (xlogy(y, y / m) - (y + t) * Math.log((y + t) / (m + t))); }, mstart: (y) => y + 0.1, nb: true, theta: 1 }
+};
+const THMAX = 1e5;
+function nbLogLik(y, mu, w, th) { let s = 0; for (let i = 0; i < y.length; i++) { if (!(w[i] > 0)) continue; const m = mu[i], v = y[i]; s += w[i] * (lgamma(th + v) - lgamma(th) - lgamma(v + 1) + th * Math.log(th) + xlogy(v, m) - (th + v) * Math.log(th + m)); } return s; }
+function poisLogLik(y, mu, w) { let s = 0; for (let i = 0; i < y.length; i++) if (w[i] > 0) s += w[i] * (xlogy(y[i], mu[i]) - mu[i] - lgamma(y[i] + 1)); return s; }
+// stima di massima verosimiglianza di θ con le medie fissate (metodo di Newton, come theta.ml di MASS)
+function thetaML(y, mu, w) {
+  let sw = 0, s = 0; for (let i = 0; i < y.length; i++) if (w[i] > 0) { sw += w[i]; s += w[i] * (y[i] / mu[i] - 1) ** 2; }
+  let t = sw / s; if (!(t > 0) || !Number.isFinite(t)) t = 1; t = Math.min(t, THMAX);
+  let info = 0;
+  for (let it = 0; it < 200; it++) {
+    let sc = 0; info = 0;
+    for (let i = 0; i < y.length; i++) { if (!(w[i] > 0)) continue; const v = y[i], m = mu[i];
+      sc += w[i] * (digamma(t + v) - digamma(t) + Math.log(t) + 1 - Math.log(t + m) - (v + t) / (m + t));
+      info += w[i] * (-trigamma(t + v) + trigamma(t) - 1 / t + 2 / (m + t) - (v + t) / (m + t) ** 2); }
+    let tn = info > 0 ? t + sc / info : (sc > 0 ? 2 * t : t / 2);
+    if (!(tn > 0)) tn = t / 2;
+    if (tn >= THMAX) { t = THMAX; break; }
+    if (Math.abs(tn - t) < 1e-10 * t) { t = tn; break; }
+    t = tn;
+  }
+  return { theta: t, se: info > 0 ? 1 / Math.sqrt(info) : NaN, inf: t >= THMAX * 0.999 };
+}
+
+// ================= l’algoritmo =================
+function deviance(F, x, y, w, b0, b1) { let d = 0; for (let i = 0; i < y.length; i++) d += F.dev(y[i], F.inv(b0 + b1 * x[i]), w[i]); return d; }
+function iwls(D, F, start, eps, maxit) {
+  const { x, y, w } = D, n = y.length;
+  let eta = new Float64Array(n), mu = new Float64Array(n), beta = [NaN, NaN];
+  if (start.type === 'user') { beta = [start.b0, start.b1]; for (let i = 0; i < n; i++) { eta[i] = beta[0] + beta[1] * x[i]; mu[i] = F.inv(eta[i]); } }
+  else {
+    let ybar = 0, sw = 0; for (let i = 0; i < n; i++) { ybar += w[i] * y[i]; sw += w[i]; } ybar /= sw;
+    for (let i = 0; i < n; i++) { mu[i] = start.type === 'mean' ? ybar : F.mstart(y[i], w[i]); eta[i] = F.lf(mu[i]); }
+    if (start.type === 'mean') beta = [F.lf(ybar), 0];
+  }
+  // per la binomiale negativa il criterio è −2 log L, perché anche θ cambia a ogni passo
+  const nb = !!F.nb;
+  let th = NaN, thI = null;
+  if (nb) { thI = thetaML(y, mu, w); th = thI.theta; F.theta = th; }
+  const crit = () => { if (nb) return -2 * nbLogLik(y, mu, w, th); let d = 0; for (let i = 0; i < n; i++) d += F.dev(y[i], mu[i], w[i]); return d; };
+  let dev = crit();
+  const H = [{ beta, eta: Float64Array.from(eta), mu: Float64Array.from(mu), z: null, w: null, dev, theta: th }];
+  let converged = false, diverged = false;
+  for (let it = 1; it <= maxit; it++) {
+    const z = new Float64Array(n), W = new Float64Array(n);
+    let s11 = 0, s12 = 0, s22 = 0, t1 = 0, t2 = 0;
+    for (let i = 0; i < n; i++) {
+      const d = F.dmu(mu[i]); W[i] = w[i] * d * d / Math.max(F.V(mu[i]), 1e-300); z[i] = eta[i] + (y[i] - mu[i]) / d;
+      if (!(W[i] > 0) || !Number.isFinite(z[i])) { W[i] = 0; continue; }
+      s11 += W[i]; s12 += W[i] * x[i]; s22 += W[i] * x[i] * x[i]; t1 += W[i] * z[i]; t2 += W[i] * x[i] * z[i];
+    }
+    const det = s11 * s22 - s12 * s12;
+    if (!(det > 1e-300 * Math.max(1, s11 * s22))) { diverged = true; break; }
+    const b = [(s22 * t1 - s12 * t2) / det, (s11 * t2 - s12 * t1) / det];
+    for (let i = 0; i < n; i++) { eta[i] = b[0] + b[1] * x[i]; mu[i] = F.inv(eta[i]); }
+    const thOld = th;
+    if (nb && Array.from(mu).every(Number.isFinite)) { thI = thetaML(y, mu, w); th = thI.theta; F.theta = th; }
+    const dold = dev; dev = crit();
+    if (!Number.isFinite(dev) || !Number.isFinite(b[0]) || !Number.isFinite(b[1])) { diverged = true; H.push({ beta: b, eta: Float64Array.from(eta), mu: Float64Array.from(mu), z, w: W, dev: NaN, theta: th }); break; }
+    H.push({ beta: b, eta: Float64Array.from(eta), mu: Float64Array.from(mu), z, w: W, dev, theta: th });
+    if (Math.abs(dev - dold) / (Math.abs(dev) + 0.1) < eps && (!nb || thI.inf || Math.abs(th - thOld) <= 1e-6 * th)) { converged = true; break; }
+  }
+  const R = { H, converged, diverged, K: H.length - 1 };
+  const last = H[H.length - 1];
+  if (!diverged) {
+    // errori standard da φ (X′WX)⁻¹ nella stima finale
+    let a11 = 0, a12 = 0, a22 = 0, pear = 0, m = 0;
+    for (let i = 0; i < n; i++) { const mi = last.mu[i], d = F.dmu(mi), ww = w[i] * d * d / F.V(mi); a11 += ww; a12 += ww * x[i]; a22 += ww * x[i] * x[i]; if (w[i] > 0) { pear += w[i] * (y[i] - mi) ** 2 / F.V(mi); m++; } }
+    const df = m - 2, phi = F.estPhi ? pear / df : 1, det = a11 * a22 - a12 * a12;
+    R.phi = phi; R.df = df; R.V = [phi * a22 / det, -phi * a12 / det, phi * a11 / det];
+    R.se = [Math.sqrt(R.V[0]), Math.sqrt(R.V[2])];
+    let ybar = 0, sw = 0; for (let i = 0; i < n; i++) { ybar += w[i] * y[i]; sw += w[i]; } ybar /= sw;
+    R.dev0 = 0; for (let i = 0; i < n; i++) R.dev0 += F.dev(y[i], ybar, w[i]);
+    if (F === FAM.binom) R.sep = Array.from(last.mu).some(v => v < 1e-8 || v > 1 - 1e-8);
+    if (nb) { // θ finale, devianze con θ̂ e confronto con la Poisson
+      R.theta = th; R.thetaSE = thI.se; R.thetaInf = thI.inf;
+      R.devFinal = 0; for (let i = 0; i < n; i++) R.devFinal += F.dev(y[i], last.mu[i], w[i]);
+      R.ll = nbLogLik(y, last.mu, w, th);
+      const RP = iwls(D, FAM.pois, { type: 'glm' }, 1e-10, 100);
+      if (RP.converged) { R.llPois = poisLogLik(y, RP.H[RP.K].mu, w); R.LR = Math.max(0, 2 * (R.ll - R.llPois)); R.pLR = 0.5 * gammaQ(0.5, R.LR / 2); }
+      F.theta = th;
+    }
+    if (F === FAM.gamma) { // forma α per massima verosimiglianza: log α − ψ(α) = d̄
+      let d = 0; for (let i = 0; i < n; i++) d += -Math.log(y[i] / last.mu[i]) + (y[i] - last.mu[i]) / last.mu[i]; d /= n;
+      let a = NaN; if (d > 0) { a = (3 - d + Math.sqrt((d - 3) ** 2 + 24 * d)) / (12 * d); for (let it = 0; it < 50; it++) { const f = Math.log(a) - digamma(a) - d, fp = 1 / a - trigamma(a), nx = a - f / fp; a = nx > 0 ? nx : a / 2; if (Math.abs(f) < 1e-12) break; } }
+      R.alphaML = a;
+    }
+  }
+  return R;
+}
+
+// ================= lettura dei dati propri =================
+let TABLE = null;
+function parseTable(txt) {
+  const lines = txt.replace(/^﻿/, '').split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#'));
+  if (lines.length < 2) return null;
+  const L0 = lines[0];
+  const sep = L0.includes('\t') ? '\t' : L0.includes(';') ? ';' : L0.includes(',') ? ',' : /\s+/;
+  const decComma = sep !== ',';
+  const split = l => (typeof sep === 'string' ? l.split(sep) : l.split(sep)).map(c => c.trim().replace(/^"(.*)"$/, '$1').replace(/^'(.*)'$/, '$1'));
+  const toNum = c => { if (c === '' || /^(NA|NaN|null|\.)$/i.test(c)) return NaN; const t = decComma ? c.replace(',', '.') : c; return /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/.test(t) ? parseFloat(t) : undefined; };
+  const rows = lines.map(split);
+  const header = rows[0].some(c => toNum(c) === undefined || c === '');
+  const nc = Math.max(...rows.map(r => r.length));
+  const names = Array.from({ length: nc }, (_, j) => header && rows[0][j] ? rows[0][j] : TX.col(j + 1));
+  const body = header ? rows.slice(1) : rows;
+  const cols = names.map((nm, j) => { const v = body.map(r => toNum(r[j] ?? '')); return { name: nm, v, raw: body.map(r => r[j] ?? ''), numeric: v.filter(z => z !== undefined && Number.isFinite(z)).length >= Math.max(2, 0.5 * body.length) && v.every(z => z !== undefined) }; });
+  // una colonna con nome vuoto e valori 1, 2, 3, … è la colonna dei numeri di riga scritta da R: non serve
+  if (header && rows[0][0] === '' && cols[0].numeric && cols[0].v.every((z, i) => z === i + 1)) cols[0].numeric = false;
+  return { cols, nrow: body.length };
+}
+function fillSelects() {
+  const T = TABLE, opts = T ? T.cols.map((c, j) => c.numeric ? `<option value="${j}">${c.name.replace(/</g, '&lt;')}</option>` : '').join('') : '';
+  const keep = id => $(id).value;
+  const [ky, kx, kw] = [keep('ycol'), keep('xcol'), keep('wcol')];
+  $('ycol').innerHTML = opts; $('xcol').innerHTML = opts; $('wcol').innerHTML = `<option value="">${TX.none}</option>` + opts;
+  if (T) {
+    const numIdx = T.cols.map((c, j) => c.numeric ? j : -1).filter(j => j >= 0);
+    const has = (id, v) => v !== '' && [...$(id).options].some(o => o.value === v);
+    $('ycol').value = has('ycol', ky) ? ky : String(numIdx[numIdx.length > 1 ? 1 : 0] ?? '');
+    $('xcol').value = has('xcol', kx) ? kx : String(numIdx[0] ?? '');
+    $('wcol').value = has('wcol', kw) ? kw : '';
+    const k = numIdx.length, skip = T.cols.length ? T.nrow - T.cols.filter(c => c.numeric).reduce((m, c) => Math.min(m, c.v.filter(Number.isFinite).length), T.nrow) : 0;
+    $('datainfo').textContent = TX.dataInfo(T.nrow, T.cols.length, k, skip);
+  } else $('datainfo').textContent = '';
+}
+let parseTimer = 0;
+$('datatext').addEventListener('input', () => { clearTimeout(parseTimer); parseTimer = setTimeout(() => { TABLE = parseTable($('datatext').value); fillSelects(); }, 250); });
+$('file').addEventListener('change', () => { const f = $('file').files[0]; if (!f) return; const r = new FileReader(); r.onload = () => { $('datatext').value = String(r.result); TABLE = parseTable($('datatext').value); fillSelects(); }; r.readAsText(f); });
+
+// ================= quadro delle scelte =================
+const DEF = { pois: [1.3, -0.4, 1, 5], qpois: [1.3, -0.4, 1, 5], nb: [1.3, -0.4, 1, 5], binom: [-3, 1.2, 0, 5], gamma: [0.5, 0.3, 0, 5] };
+const COUNT = f => f === 'pois' || f === 'qpois' || f === 'nb';
+let lastFam = radio('fam');
+function syncSetup() {
+  const f = radio('fam');
+  if (f !== lastFam) { const d = DEF[f]; ['b0', 'b1', 'xmin', 'xmax'].forEach((id, i) => $(id).value = d[i]); $('simdist').value = f === 'pois' ? 'pois' : 'nb'; lastFam = f; }
+  $('formula').textContent = TX.formula[f]; $('famhint').textContent = TX.hint[f];
+  $('alphabox').hidden = f !== 'gamma';
+  $('nbsimbox').hidden = !COUNT(f); $('thbox').hidden = $('simdist').value !== 'nb';
+  $('userbox').hidden = radio('st') !== 'user';
+  $('simbox').hidden = radio('src') !== 'sim'; $('ownbox').hidden = radio('src') !== 'own';
+  $('showtrue').closest('label').hidden = radio('src') !== 'sim';
+}
+document.querySelectorAll('#setup input[type=radio]').forEach(r => r.addEventListener('change', syncSetup));
+$('simdist').addEventListener('change', syncSetup);
+$('newseed').onclick = () => { $('seed').value = 1 + Math.floor(Math.random() * 2147483645); };
+syncSetup(); fillSelects();
+
+// ================= colori =================
+const C = {};
+let palette = 'orig';
+try { palette = localStorage.getItem('simul2000-colori-reg') || 'orig'; } catch (e) {}
+$('palette').value = palette;
+function readColors() {
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue('--' + n).trim(), dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  ['grid', 'muted', 'rule', 'ink', 'surface', 'truec', 'lines', 'est', 'resid', 'obs', 'pairs', 'accent', 'zbg', 'zline', 'okc', 'warnc', 'err'].forEach(n => C[n] = v(n));
+  if (palette === 'cb') Object.assign(C, { truec: dark ? '#F2F4F7' : '#1D2229', lines: dark ? '#56B4E9' : '#0072B2', est: '#E69F00', resid: '#CC79A7', obs: dark ? '#9AA3AF' : '#5F6875', pairs: '#D55E00' });
+  C.s0 = C.muted; C.grid2 = dark ? '#4A525E' : '#B9C0C9';
+  if (S) legends();
+  try { drawScreen(); } catch (e) {}
+}
+$('palette').onchange = () => { palette = $('palette').value; try { localStorage.setItem('simul2000-colori-reg', palette); } catch (e) {} readColors(); contourKey = ''; };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { readColors(); contourKey = ''; });
+
+// ================= configurazione =================
+let S = null, R = null, cur = 0, from = 0, tStart = 0, running = false, acc = 0;
+function buildData() {
+  const fam = radio('fam'), F = FAM[fam]; F.name = TX.fam[fam];
+  const eps = +$('eps').value, maxit = Math.round(num('maxit'));
+  if (!(maxit >= 1 && maxit <= 100)) throw TX.errMaxit;
+  let x, y, w, sim = null, labels, rows = null, nTot = 0, cols = null;
+  if (radio('src') === 'sim') {
+    const b0 = num('b0'), b1 = num('b1'), x0 = num('xmin'), x1 = num('xmax'), n = Math.round(num('n')), al = num('alpha');
+    if (![b0, b1].every(Number.isFinite)) throw TX.errB;
+    if (!(Number.isFinite(x0) && Number.isFinite(x1) && x0 < x1)) throw TX.errX;
+    if (!(n >= 5 && n <= 5000)) throw TX.errN;
+    if (fam === 'gamma' && !(al >= 0.1 && al <= 1000)) throw TX.errA;
+    if (fam !== 'binom') { const top = Math.exp(Math.max(b0 + b1 * x0, b0 + b1 * x1)); if (top > 1e5) throw TX.errBig(fmt(top, 0)); }
+    const simNB = COUNT(fam) && $('simdist').value === 'nb', th = num('simtheta');
+    if (simNB && !(th >= 0.05 && th <= 1000)) throw TX.errTh;
+    setSeed(+$('seed').value || 1);
+    x = Float64Array.from({ length: n }, () => x0 + (x1 - x0) * unif()).sort();
+    // binomiale negativa come mistura gamma-Poisson: λ ~ Gamma(θ, θ/μ), y ~ Poisson(λ)
+    y = Float64Array.from(x, xi => { const m = F.inv(b0 + b1 * xi); return COUNT(fam) ? rpois(simNB ? m * rgamma1(th) / th : m) : fam === 'binom' ? (unif() < m ? 1 : 0) : m * rgamma1(al) / al; });
+    w = new Float64Array(n).fill(1);
+    sim = { b0, b1, alpha: fam === 'gamma' ? al : null, theta: simNB ? th : null };
+    labels = { y: 'y', x: 'x', w: null };
+  } else {
+    if (!TABLE) TABLE = parseTable($('datatext').value);
+    if (!TABLE || !TABLE.cols.some(c => c.numeric)) throw TX.errNoData;
+    const jy = $('ycol').value, jx = $('xcol').value, jw = $('wcol').value;
+    if (jy === '' || jx === '') throw TX.errNoData;
+    if (jy === jx) throw TX.errSame;
+    const cy = TABLE.cols[+jy], cx = TABLE.cols[+jx], cw = jw === '' ? null : TABLE.cols[+jw];
+    const X = [], Y = [], W = [], RW = [];
+    for (let i = 0; i < TABLE.nrow; i++) { const a = cx.v[i], b = cy.v[i], c = cw ? cw.v[i] : 1; if (Number.isFinite(a) && Number.isFinite(b) && Number.isFinite(c)) { X.push(a); Y.push(b); W.push(c); RW.push(i + 1); } }
+    if (X.length < 3) throw TX.errFew;
+    // i controlli di ammissibilità per la famiglia scelta si fanno nella fase di controllo dei dati
+    const ord = X.map((_, i) => i).sort((a, b) => X[a] - X[b]);
+    x = Float64Array.from(ord, i => X[i]); y = Float64Array.from(ord, i => Y[i]); w = Float64Array.from(ord, i => W[i]);
+    rows = Int32Array.from(ord, i => RW[i]); nTot = TABLE.nrow; cols = { y: +jy, x: +jx, w: jw === '' ? null : +jw };
+    labels = { y: cy.name, x: cx.name, w: cw ? cw.name : null };
+  }
+  const st = radio('st'), start = { type: st };
+  if (st === 'user') { start.b0 = num('s0'); start.b1 = num('s1'); if (![start.b0, start.b1].every(Number.isFinite)) throw TX.errS; }
+  return { fam, F, eps, maxit, x, y, w, sim, labels, start, rows, nTot, cols };
+}
+function configure(P) {
+  const { fam, F, eps, maxit, x, y, w, sim, labels, start } = P;
+  const D = { x, y, w, n: y.length };
+  const res = iwls(D, F, start, eps, maxit);
+  if (F.nb && res.thetaInf) throw TX.nbInfRun;
+  if ((fam === 'qpois' || fam === 'nb') && !res.converged) throw TX.blockNoconv;
+  S = { fam, F, D, sim, labels, start, eps, maxit };
+  R = res;
+  // intervalli degli assi
+  const xmin = x[0], xmax = x[x.length - 1], xp = (xmax - xmin) * 0.05;
+  S.xr = [xmin - xp, xmax + xp];
+  if (fam === 'binom') S.yr = [-0.06, 1.06];
+  else { let lo = Infinity, hi = -Infinity; for (const v of y) { lo = Math.min(lo, v); hi = Math.max(hi, v); } const p = (hi - lo) * 0.06 || 1; S.yr = [fam === 'pois' ? -0.4 : Math.max(0, lo - p), hi + p]; }
+  // intervallo della risposta di lavoro, lo stesso per tutti i passi: quantili 0,5% e 99,5% di tutte le z
+  { const all = []; for (let k = 1; k <= R.K; k++) { const h = R.H[k]; if (!h.z) continue; for (let i = 0; i < h.z.length; i++) if (h.w[i] > 0 && Number.isFinite(h.z[i])) all.push(h.z[i]); }
+    for (const h of R.H) for (const xx of [xmin, xmax]) if (Number.isFinite(h.beta[0])) all.push(h.beta[0] + h.beta[1] * xx);
+    all.sort((a, b) => a - b);
+    const q = p => all.length ? all[Math.min(all.length - 1, Math.max(0, Math.round(p * (all.length - 1))))] : 0;
+    let lo = q(0.005), hi = q(0.995); if (!(hi > lo)) { lo -= 1; hi += 1; } const p = (hi - lo) * 0.06; S.zr = [lo - p, hi + p]; }
+  // intervalli per l’ascissa «valori stimati»: medie μ̂ e predittori η̂ di tutti i passi
+  { let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+    for (const h of R.H) for (let i = 0; i < h.mu.length; i++) { const m = h.mu[i], e = h.eta[i]; if (Number.isFinite(m) && Math.abs(m) < 1e8) { a = Math.min(a, m); b = Math.max(b, m); } if (Number.isFinite(e) && Math.abs(e) < 1e8) { c = Math.min(c, e); d = Math.max(d, e); } }
+    if (!(b > a)) { a -= 0.5; b += 0.5; } if (!(d > c)) { c -= 0.5; d += 0.5; }
+    S.mur = [a - (b - a) * 0.05, b + (b - a) * 0.05]; S.etar = [c - (d - c) * 0.05, d + (d - c) * 0.05]; }
+  // intervallo dei parametri e griglia della devianza
+  const B = R.H.map(h => h.beta).filter(b => Number.isFinite(b[0]) && Number.isFinite(b[1]) && Math.abs(b[0]) < 1e6 && Math.abs(b[1]) < 1e6);
+  const fin = R.diverged ? null : R.H[R.K].beta;
+  let r0 = [Infinity, -Infinity], r1 = [Infinity, -Infinity];
+  for (const b of B) { r0 = [Math.min(r0[0], b[0]), Math.max(r0[1], b[0])]; r1 = [Math.min(r1[0], b[1]), Math.max(r1[1], b[1])]; }
+  if (fin && R.converged && !R.sep && R.se && Number.isFinite(R.se[0]) && Number.isFinite(R.se[1])) {
+    // grafico centrato sulla stima finale: semilarghezza = distanza massima del percorso (e del valore vero), almeno 4 errori standard
+    let h0 = 4 * R.se[0], h1 = 4 * R.se[1];
+    for (const b of B) { h0 = Math.max(h0, Math.abs(b[0] - fin[0])); h1 = Math.max(h1, Math.abs(b[1] - fin[1])); }
+    if (sim) { h0 = Math.max(h0, Math.abs(sim.b0 - fin[0])); h1 = Math.max(h1, Math.abs(sim.b1 - fin[1])); }
+    h0 *= 1.08; h1 *= 1.08;
+    S.br = [fin[0] - h0, fin[0] + h0, fin[1] - h1, fin[1] + h1];
+  } else {
+    if (sim) { r0 = [Math.min(r0[0], sim.b0), Math.max(r0[1], sim.b0)]; r1 = [Math.min(r1[0], sim.b1), Math.max(r1[1], sim.b1)]; }
+    if (!(r0[1] > r0[0])) r0 = [r0[0] - 1, r0[0] + 1]; if (!(r1[1] > r1[0])) r1 = [r1[0] - 1, r1[0] + 1];
+    const m0 = (r0[1] - r0[0]) * 0.08, m1 = (r1[1] - r1[0]) * 0.08;
+    S.br = [r0[0] - m0, r0[1] + m0, r1[0] - m1, r1[1] + m1];
+  }
+  S.grid = devGrid(S.br, 90);
+  const dmin = fin ? (R.devFinal ?? R.H[R.K].dev) : Math.min(...S.grid.v.filter(Number.isFinite)), phi = R.phi || 1;
+  S.okreg = R.converged && !R.sep && !R.diverged;
+  S.levels = { reg: S.okreg ? [0.5, 0.9, 0.99].map(p => dmin + phi * -2 * Math.log(1 - p)) : [], other: [] };
+  const dmax = Math.max(...S.grid.v.filter(Number.isFinite));
+  for (const c of [25, 50, 100, 200, 500, 1000, 2000, 5000, 1e4, 2e4, 5e4, 1e5, 2e5, 5e5]) { const l = dmin + phi * c; if (l < dmax) S.levels.other.push(l); }
+  // titoli
+  const F2 = { name: F.name, link: F.link, short: TX.short[fam] };
+  $('title').textContent = TX.title(F2);
+  $('subtitle').textContent = sim ? TX.subSim(D.n, fmtp(sim.b0), fmtp(sim.b1), sim.alpha ? fmtp(sim.alpha) : null, sim.theta ? fmtp(sim.theta) : null) : TX.subOwn(D.n, labels.y, labels.x);
+  contourKey = '';
+}
+function devGrid(br, N) {
+  const { F, D } = S, v = new Float64Array((N + 1) * (N + 1));
+  for (let j = 0; j <= N; j++) { const b1 = br[2] + (br[3] - br[2]) * j / N; for (let i = 0; i <= N; i++) { const b0 = br[0] + (br[1] - br[0]) * i / N; v[j * (N + 1) + i] = deviance(F, D.x, D.y, D.w, b0, b1); } }
+  return { v, N };
+}
+
+// ================= finestra di testo =================
+function textAll() {
+  const { F, D, sim, labels, start, fam } = S, T = TX.txt, L = [];
+  L.push(T.head({ name: F.name, link: F.link }));
+  L.push(sim ? T.dataSim(D.n, fnum(sim.b0, 3), fnum(sim.b1, 3), sim.alpha ? fnum(sim.alpha, 3) : null, sim.theta ? fnum(sim.theta, 3) : null) : T.dataOwn(D.n, labels.y, labels.x, labels.w));
+  L.push(start.type === 'mean' ? T.startMean(fsig(R.H[0].mu[0], 5)) : start.type === 'glm' ? T.startGlm(T.glmStart[fam]) : T.startUser(fnum(start.b0, 3), fnum(start.b1, 3)));
+  const NB = !!F.nb, fth = t => t >= THMAX * 0.999 ? '∞' : fsig(t, 6);
+  L.push(''); L.push(NB ? T.colsNB : T.cols);
+  for (let k = 0; k <= cur; k++) { const h = R.H[k]; L.push(`${pad(k, 6)} ${pad(fsig(h.beta[0], 7), 12)} ${pad(fsig(h.beta[1], 7), 12)} ${NB ? pad(fth(h.theta), 12) + ' ' : ''}${pad(Number.isFinite(h.dev) ? fnum(h.dev, 4) : '–', 13)}`); }
+  if (cur === 0 && R.K > 0) { L.push(''); L.push(T.pending); }
+  if (cur === R.K) {
+    L.push('');
+    if (R.diverged) L.push(T.diverge(R.K));
+    else {
+      L.push(R.converged ? T.conv(R.K) : T.noconv(R.K));
+      const b = R.H[R.K].beta; L.push(''); L.push(T.coef); L.push(T.ch + T.zv[fam]);
+      ['b0', 'b1'].forEach((nm, j) => L.push(`${nm.padEnd(6)} ${pad(fsig(b[j], 7), 12)} ${pad(fsig(R.se[j], 6), 13)} ${pad(fnum(b[j] / R.se[j], 3), 8)}`));
+      L.push('');
+      if (fam === 'gamma') { L.push(T.disp(fsig(R.phi, 5))); L.push(T.alpha(fsig(1 / R.phi, 5), fsig(R.alphaML, 5))); }
+      if (fam === 'qpois') L.push(T.qdisp(fsig(R.phi, 5), fsig(Math.sqrt(R.phi), 4)));
+      if (NB) { L.push(R.thetaInf ? T.thInf : T.theta(fsig(R.theta, 5), fsig(R.thetaSE, 4))); L.push(T.nbll(fnum(-2 * R.ll, 3), fnum(-2 * R.ll + 6, 3))); }
+      L.push(T.devs(fnum(R.dev0, 3), fnum(NB ? R.devFinal : R.H[R.K].dev, 3), R.df) + (NB ? ' (' + T.devTh + ')' : ''));
+      if (NB && Number.isFinite(R.llPois)) { L.push(''); L.push(T.cmpPois(fnum(-2 * R.llPois, 3), fnum(-2 * R.llPois + 4, 3), fnum(R.LR, 3), fp(R.pLR))); }
+      if (R.sep) { L.push(''); L.push(T.sep); }
+    }
+  }
+  const pre = $('text'); pre.textContent = L.join('\n') + '\n';
+  pre.scrollTop = pre.scrollHeight;
+}
+$('tabText').onclick = () => { $('text').hidden = false; $('w4').hidden = true; $('tabText').setAttribute('aria-selected', 'true'); $('tabDev').setAttribute('aria-selected', 'false'); $('t4').textContent = TX.t4a; };
+$('tabDev').onclick = () => { $('text').hidden = true; $('w4').hidden = false; $('tabText').setAttribute('aria-selected', 'false'); $('tabDev').setAttribute('aria-selected', 'true'); $('t4').textContent = TX.t4b; };
+
+// ================= disegno =================
+function fitCanvas(cv) {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1, w = Math.round(r.width * d), h = Math.round(r.height * d);
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const ctx = cv.getContext('2d'); ctx.setTransform(d, 0, 0, d, 0, 0); return { ctx, w: r.width, h: r.height, d };
+}
+function niceStep(span, n) { const raw = span / n, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p; return (f < 1.5 ? 1 : f < 3.5 ? 2 : f < 7.5 ? 5 : 10) * p; }
+const decs = st => Math.max(0, -Math.floor(Math.log10(st) + 1e-9));
+function frameAxes(ctx, w, h, xr, yr, opt = {}) {
+  const L = 50, R0 = 10, T = 8, B = 22, pw = w - L - R0, ph = h - T - B;
+  const X = x => L + (x - xr[0]) / (xr[1] - xr[0]) * pw, Y = y => T + (1 - (y - yr[0]) / (yr[1] - yr[0])) * ph;
+  ctx.font = '11px "IBM Plex Sans", Arial, sans-serif'; ctx.lineWidth = 1; ctx.strokeStyle = C.grid; ctx.fillStyle = C.muted;
+  const sx = opt.sx || niceStep(xr[1] - xr[0], opt.nx || 7), sy = niceStep(yr[1] - yr[0], 6), dx = decs(sx), dy = decs(sy);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let x = Math.ceil(xr[0] / sx - 1e-9) * sx; x <= xr[1] + 1e-9; x += sx) { const px = Math.round(X(x)) + .5; ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, T + ph); ctx.stroke(); ctx.fillText(fmt(Math.abs(x) < 1e-12 ? 0 : x, dx), px, T + ph + 5); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  for (let y = Math.ceil(yr[0] / sy - 1e-9) * sy; y <= yr[1] + 1e-9; y += sy) { const py = Math.round(Y(y)) + .5; ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(L + pw, py); ctx.stroke(); ctx.fillText(fmt(Math.abs(y) < 1e-12 ? 0 : y, dy), L - 5, py); }
+  ctx.strokeStyle = C.rule; ctx.strokeRect(L + .5, T + .5, pw - 1, ph - 1);
+  return { X, Y, L, T, pw, ph };
+}
+const clip = (ctx, A) => { ctx.save(); ctx.beginPath(); ctx.rect(A.L, A.T, A.pw, A.ph); ctx.clip(); };
+function curve(ctx, A, f) { const [x0, x1] = S.xr; ctx.beginPath(); for (let j = 0; j <= 160; j++) { const x = x0 + (x1 - x0) * j / 160, py = A.Y(f(x)); j ? ctx.lineTo(A.X(x), py) : ctx.moveTo(A.X(x), py); } }
+const ease = t => t < 0 ? 0 : t > 1 ? 1 : 1 - Math.pow(1 - t, 3);
+const lerp = (a, b, t) => a + (b - a) * t;
+function axisLabels(ctx, A, xl, yl) { ctx.fillStyle = C.muted; ctx.font = '11px "IBM Plex Sans", Arial, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText(yl, A.L + 4, A.T + 3); ctx.textAlign = 'right'; ctx.textBaseline = 'bottom'; ctx.fillText(xl, A.L + A.pw - 4, A.T + A.ph - 3); }
+
+// curve di livello con il metodo dei quadrati marcianti, disegnate in uno strato che si rifà solo se cambia la finestra
+const CL = document.createElement('canvas'); let contourKey = '';
+function contours(ctx, A, grid, lev) {
+  const { v, N } = grid, M = N + 1, [b00, b01, b10, b11] = S.br;
+  const px = i => A.X(b00 + (b01 - b00) * i / N), py = j => A.Y(b10 + (b11 - b10) * j / N);
+  ctx.beginPath();
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const a = v[j * M + i], b = v[j * M + i + 1], c = v[(j + 1) * M + i + 1], d = v[(j + 1) * M + i];
+    if (!(Number.isFinite(a) && Number.isFinite(b) && Number.isFinite(c) && Number.isFinite(d))) continue;
+    const idx = (a > lev ? 1 : 0) | (b > lev ? 2 : 0) | (c > lev ? 4 : 0) | (d > lev ? 8 : 0);
+    if (idx === 0 || idx === 15) continue;
+    const e = [ // punti sui quattro lati: basso (a-b), destra (b-c), alto (d-c), sinistra (a-d)
+      () => [px(i + (lev - a) / (b - a)), py(j)], () => [px(i + 1), py(j + (lev - b) / (c - b))],
+      () => [px(i + (lev - d) / (c - d)), py(j + 1)], () => [px(i), py(j + (lev - a) / (d - a))]];
+    const segs = { 1: [[0, 3]], 2: [[0, 1]], 3: [[1, 3]], 4: [[1, 2]], 5: [[0, 1], [2, 3]], 6: [[0, 2]], 7: [[2, 3]], 8: [[2, 3]], 9: [[0, 2]], 10: [[0, 3], [1, 2]], 11: [[1, 2]], 12: [[1, 3]], 13: [[0, 1]], 14: [[0, 3]] }[idx];
+    for (const [p, q] of segs) { const P = e[p](), Q = e[q](); ctx.moveTo(P[0], P[1]); ctx.lineTo(Q[0], Q[1]); }
+  }
+  ctx.stroke();
+}
+function stepColor(k) { return k === 0 ? C.s0 : C.lines; }
+
+function draw(now) {
+  if ($('run').hidden || !S || $('w1').getBoundingClientRect().width < 2) return;
+  const dur = Math.min(700, 1600 / +$('speed').value);
+  const t = reduce || !tStart ? 1 : ease((now - tStart) / dur);
+  if (t >= 1) tStart = 0;
+  const kA = from, kB = cur;   // animazione dal passo kA al passo kB
+  const H = R.H, D = S.D, F = S.F;
+  const VS = $('versus').checked;   // in ascissa i valori stimati invece della covariata
+  const bisector = (ctx, A, on) => { const lo = Math.max(A.xr[0], A.yr[0]), hi = Math.min(A.xr[1], A.yr[1]); if (!(hi > lo)) return;
+    ctx.strokeStyle = on ? C.surface : C.s0; ctx.lineWidth = on ? 5 : 1.5; ctx.setLineDash(on ? [] : [6, 4]);
+    ctx.beginPath(); ctx.moveTo(A.X(lo), A.Y(lo)); ctx.lineTo(A.X(hi), A.Y(hi)); ctx.stroke();
+    if (on) { ctx.strokeStyle = C.est; ctx.lineWidth = 2.6; ctx.stroke(); } ctx.setLineDash([]); };
+  // ---------- finestra 1: dati e medie ----------
+  if (!VS) {
+  { const c = fitCanvas($('w1')), ctx = c.ctx; ctx.clearRect(0, 0, c.w, c.h);
+    const A = frameAxes(ctx, c.w, c.h, S.xr, S.yr); clip(ctx, A);
+    if (S.sim && $('showtrue').checked) { ctx.strokeStyle = C.truec; ctx.lineWidth = 1.6; ctx.setLineDash([2, 3]); curve(ctx, A, x => F.inv(S.sim.b0 + S.sim.b1 * x)); ctx.stroke(); ctx.setLineDash([]); }
+    // partenza
+    const h0 = H[0];
+    ctx.strokeStyle = C.s0; ctx.lineWidth = 1.4; ctx.setLineDash([6, 4]);
+    if (Number.isFinite(h0.beta[0])) { curve(ctx, A, x => F.inv(h0.beta[0] + h0.beta[1] * x)); ctx.stroke(); }
+    else { ctx.setLineDash([]); ctx.fillStyle = C.s0; for (let i = 0; i < D.n; i++) { ctx.fillRect(A.X(D.x[i]) - 3, A.Y(h0.mu[i]) - 0.8, 6, 1.6); } }
+    ctx.setLineDash([]);
+    // passi precedenti
+    const lastFull = t < 1 ? Math.min(kA, kB) : kB;
+    ctx.strokeStyle = C.lines; ctx.globalAlpha = .55; ctx.lineWidth = 1.2;
+    for (let k = 1; k < lastFull; k++) { const b = H[k].beta; curve(ctx, A, x => F.inv(b[0] + b[1] * x)); ctx.stroke(); }
+    ctx.globalAlpha = 1;
+    // passo attuale, con l’animazione da quello precedente
+    if (kB > 0 || kA > 0) {
+      const bA = H[kA].beta, bB = H[kB].beta;
+      let f;
+      if (Number.isFinite(bA[0]) && Number.isFinite(bB[0])) { const b0 = lerp(bA[0], bB[0], t), b1 = lerp(bA[1], bB[1], t); f = x => F.inv(b0 + b1 * x); }
+      else if (Number.isFinite(bB[0])) f = x => F.inv(bB[0] + bB[1] * x);
+      if (f && kB > 0) { ctx.strokeStyle = C.surface; ctx.lineWidth = 5; curve(ctx, A, f); ctx.stroke(); ctx.strokeStyle = C.est; ctx.lineWidth = 2.6; ctx.stroke(); }
+    }
+    { const big = D.n > 400, r = big ? 2 : 3;
+      ctx.fillStyle = C.obs; ctx.globalAlpha = big ? .35 : .6; ctx.beginPath();
+      for (let i = 0; i < D.n; i++) { const X = A.X(D.x[i]), Y = A.Y(D.y[i]); ctx.moveTo(X + r, Y); ctx.arc(X, Y, r, 0, 2 * Math.PI); }
+      ctx.fill(); ctx.globalAlpha = 1; }
+    ctx.restore();
+    axisLabels(ctx, A, S.labels.x, S.labels.y);
+  }
+  } else {
+    // osservati contro medie stimate al passo attuale, con la bisettrice y = μ̂
+    const c = fitCanvas($('w1')), ctx = c.ctx; ctx.clearRect(0, 0, c.w, c.h);
+    const A = frameAxes(ctx, c.w, c.h, S.mur, S.yr); A.xr = S.mur; A.yr = S.yr; clip(ctx, A);
+    bisector(ctx, A, kB > 0);
+    const big = D.n > 400, r = big ? 2 : 3, hA = H[kA], hB = H[kB];
+    ctx.fillStyle = C.obs; ctx.globalAlpha = big ? .35 : .6; ctx.beginPath();
+    for (let i = 0; i < D.n; i++) { const m = lerp(hA.mu[i], hB.mu[i], t); if (!Number.isFinite(m)) continue; const X = A.X(m), Y = A.Y(D.y[i]); ctx.moveTo(X + r, Y); ctx.arc(X, Y, r, 0, 2 * Math.PI); }
+    ctx.fill(); ctx.globalAlpha = 1;
+    ctx.restore();
+    axisLabels(ctx, A, TX.muAx, S.labels.y);
+  }
+  // ---------- finestra 2: risposta di lavoro e minimi quadrati pesati ----------
+  { const c = fitCanvas($('w2')), ctx = c.ctx; ctx.clearRect(0, 0, c.w, c.h);
+    const xr2 = VS ? S.etar : S.xr;
+    const A = frameAxes(ctx, c.w, c.h, xr2, S.zr); A.xr = xr2; A.yr = S.zr; clip(ctx, A);
+    // al passo k si vedono le z e i pesi usati per calcolarlo; al passo 0 quelli che serviranno per il passo 1
+    const kz = Math.max(1, kB), kzA = Math.max(1, kA);
+    if (kz <= R.K) {
+      const hz = H[kz], hzA = H[kzA], tz = kzA === kz ? 1 : t;
+      // ascissa: la covariata, oppure il nuovo predittore lineare η̂ del passo (al passo 0, quello di partenza)
+      const xi = VS ? (i => lerp(H[kA].eta[i], H[kB].eta[i], t)) : (i => D.x[i]);
+      // punti: colore unico e coprente, area proporzionale al peso
+      let wmax = 0; for (let i = 0; i < D.n; i++) wmax = Math.max(wmax, hz.w[i]);
+      const rmax = D.n > 400 ? 3.5 : D.n > 100 ? 4.5 : 6;
+      ctx.fillStyle = C.zbg; ctx.strokeStyle = C.zline; ctx.lineWidth = .6;
+      for (let i = 0; i < D.n; i++) {
+        if (!(hz.w[i] > 0)) continue;
+        const z = lerp(hzA.z[i], hz.z[i], tz), ww = lerp(hzA.w[i], hz.w[i], tz), rr = Math.max(1.1, rmax * Math.sqrt(ww / wmax)), X = xi(i);
+        if (!Number.isFinite(X) || !Number.isFinite(z)) continue;
+        ctx.beginPath(); ctx.arc(A.X(X), A.Y(z), rr, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+      }
+      if (!VS) {
+        // η del passo precedente (da cui si calcolano z e pesi) e nuovo η
+        const bp = H[kz - 1].beta, bpA = H[kzA - 1].beta;
+        ctx.strokeStyle = C.s0; ctx.lineWidth = 1.5; ctx.setLineDash([6, 4]);
+        if (Number.isFinite(bp[0])) { const b0 = Number.isFinite(bpA[0]) ? lerp(bpA[0], bp[0], tz) : bp[0], b1 = Number.isFinite(bpA[1]) ? lerp(bpA[1], bp[1], tz) : bp[1]; curve(ctx, A, x => b0 + b1 * x); ctx.stroke(); }
+        else { ctx.setLineDash([]); ctx.fillStyle = C.s0; for (let i = 0; i < D.n; i++) ctx.fillRect(A.X(D.x[i]) - 3, A.Y(H[0].eta[i]) - .8, 6, 1.6); }
+        ctx.setLineDash([]);
+        if (kB > 0) { const bn = H[kz].beta; const tt = kA === 0 ? t : 1; if (Number.isFinite(bn[0])) { ctx.globalAlpha = tt; ctx.strokeStyle = C.surface; ctx.lineWidth = 5; const bb0 = Number.isFinite(bpA[0]) && kA !== 0 ? lerp(H[kzA].beta[0], bn[0], tz) : bn[0], bb1 = Number.isFinite(bpA[1]) && kA !== 0 ? lerp(H[kzA].beta[1], bn[1], tz) : bn[1]; curve(ctx, A, x => bb0 + bb1 * x); ctx.stroke(); ctx.strokeStyle = C.est; ctx.lineWidth = 2.6; ctx.stroke(); ctx.globalAlpha = 1; } }
+      } else bisector(ctx, A, kB > 0);
+    }
+    ctx.restore();
+    axisLabels(ctx, A, VS ? TX.etaAx : S.labels.x, 'z = η + (y − μ) dη/dμ');
+    if (kB === 0 && R.K > 0) { ctx.fillStyle = C.muted; ctx.font = 'italic 11px "IBM Plex Sans", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom'; wrapText(ctx, TX.none0, A.L + A.pw / 2, A.T + A.ph - 6, A.pw - 30, 14); }
+  }
+  // ---------- finestra 3: percorso sulle curve di livello della devianza ----------
+  { const c = fitCanvas($('w3')), ctx = c.ctx; ctx.clearRect(0, 0, c.w, c.h);
+    const br = S.br, A = frameAxes(ctx, c.w, c.h, [br[0], br[1]], [br[2], br[3]], { nx: 6 });
+    const key = [c.w, c.h, c.d, palette, C.ink].join('|');
+    if (key !== contourKey) {
+      contourKey = key; CL.width = Math.round(c.w * c.d); CL.height = Math.round(c.h * c.d);
+      const l = CL.getContext('2d'); l.setTransform(c.d, 0, 0, c.d, 0, 0); l.clearRect(0, 0, c.w, c.h); clip(l, A);
+      l.strokeStyle = C.grid2; l.lineWidth = 1; for (const lev of S.levels.other) contours(l, A, S.grid, lev);
+      S.levels.reg.forEach((lev, j) => { l.strokeStyle = [C.lines, C.est, C.truec][j]; l.lineWidth = 1.6; contours(l, A, S.grid, lev); });
+      l.restore();
+    }
+    if (CL.width > 0 && CL.height > 0) ctx.drawImage(CL, 0, 0, c.w, c.h);
+    clip(ctx, A);
+    if (S.sim) { const X = A.X(S.sim.b0), Y = A.Y(S.sim.b1); ctx.strokeStyle = C.truec; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X - 5, Y - 5); ctx.lineTo(X + 5, Y + 5); ctx.moveTo(X - 5, Y + 5); ctx.lineTo(X + 5, Y - 5); ctx.stroke(); }
+    const pts = []; for (let k = 0; k <= kB; k++) { const b = H[k].beta; if (Number.isFinite(b[0]) && Number.isFinite(b[1])) pts.push({ k, b }); }
+    // segmenti e frecce
+    const arrow = (x0, y0, x1, y1) => { const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy); if (L < 3) return; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); const u = dx / L, v = dy / L, s = Math.min(9, L * .4); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 - s * u + s * .45 * v, y1 - s * v - s * .45 * u); ctx.lineTo(x1 - s * u - s * .45 * v, y1 - s * v + s * .45 * u); ctx.closePath(); ctx.fill(); };
+    ctx.strokeStyle = C.ink; ctx.fillStyle = C.ink; ctx.lineWidth = 1.3;
+    for (let j = 1; j < pts.length; j++) {
+      const p = pts[j - 1], q = pts[j]; const last = j === pts.length - 1 && t < 1 && q.k === kB && kA === kB - 1;
+      const qx = last ? lerp(p.b[0], q.b[0], t) : q.b[0], qy = last ? lerp(p.b[1], q.b[1], t) : q.b[1];
+      arrow(A.X(p.b[0]), A.Y(p.b[1]), A.X(qx), A.Y(qy));
+    }
+    pts.forEach(({ k, b }, j) => { const last = j === pts.length - 1 && t < 1 && k === kB && kA === kB - 1 && j > 0; if (last) return; ctx.fillStyle = k === kB ? C.est : k === 0 ? C.surface : C.lines; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(A.X(b[0]), A.Y(b[1]), k === kB ? 6 : 4.5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); });
+    // numeri dei passi accanto ai primi punti, finché sono distinti
+    ctx.font = '600 10.5px "IBM Plex Sans", Arial, sans-serif'; ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
+    let lastP = null; pts.forEach(({ k, b }) => { const X = A.X(b[0]), Y = A.Y(b[1]); if (!lastP || Math.hypot(X - lastP[0], Y - lastP[1]) > 14) { if (!(t < 1 && k === kB && kA === kB - 1 && k > 0)) ctx.fillText(String(k), X + 6, Y - 4); lastP = [X, Y]; } });
+    if (kB === R.K && S.okreg) { const b = H[R.K].beta, X = A.X(b[0]), Y = A.Y(b[1]); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X - 9, Y); ctx.lineTo(X + 9, Y); ctx.moveTo(X, Y - 9); ctx.lineTo(X, Y + 9); ctx.stroke(); }
+    ctx.restore();
+    axisLabels(ctx, A, 'b₀', 'b₁');
+  }
+  // ---------- finestra 4: devianza a ogni passo ----------
+  if (!$('w4').hidden) { const c = fitCanvas($('w4')), ctx = c.ctx; ctx.clearRect(0, 0, c.w, c.h);
+    const dv = R.H.map(h => h.dev).filter(Number.isFinite);
+    let lo = Math.min(...dv), hi = Math.max(...dv); const p = (hi - lo) * 0.12 || 1;
+    const A = frameAxes(ctx, c.w, c.h, [-0.5, Math.max(1, R.K) + 0.5], [lo - p * .4, hi + p], { sx: Math.max(1, Math.ceil(R.K / 10)) });
+    clip(ctx, A);
+    ctx.strokeStyle = C.muted; ctx.lineWidth = 1.2; ctx.beginPath();
+    for (let k = 0; k <= kB; k++) { const d = R.H[k].dev; if (!Number.isFinite(d)) continue; const X = A.X(k), Y = A.Y(d); k ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); } ctx.stroke();
+    ctx.font = '10.5px "IBM Plex Sans", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+    for (let k = 0; k <= kB; k++) { const d = R.H[k].dev; if (!Number.isFinite(d)) continue; const X = A.X(k), Y = A.Y(d); ctx.fillStyle = k === kB ? C.est : k === 0 ? C.surface : C.lines; ctx.strokeStyle = C.ink; ctx.beginPath(); ctx.arc(X, Y, 5, 0, 2 * Math.PI); ctx.fill(); ctx.stroke(); if (R.K <= 12) { ctx.fillStyle = C.ink; ctx.fillText(fnum(d, 2), X, Y - 7); } }
+    ctx.restore();
+    axisLabels(ctx, A, TX.stepAx, S.F.nb ? TX.devAxNB : TX.devAx);
+  }
+}
+function wrapText(ctx, s, x, yBottom, maxW, lh) { const words = s.split(' '), lines = []; let line = ''; for (const w of words) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > maxW && line) { lines.push(line); line = w; } else line = tt; } if (line) lines.push(line); lines.forEach((l, i) => ctx.fillText(l, x, yBottom - (lines.length - 1 - i) * lh)); }
+function legends() {
+  const VS = $('versus').checked;
+  $('f1').innerHTML = VS ? TX.f1f() : TX.f1(!!S.sim && $('showtrue').checked);
+  $('f2').innerHTML = VS ? TX.f2f(S.fam) : TX.f2(S.fam);
+  $('f3').innerHTML = TX.f3(!!S.sim, S.okreg) + (S.F.nb ? `<span>${TX.f3nb}</span>` : '');
+}
+
+
+// ================= controllo dei dati propri =================
+function lgamma(x) { const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let y = x, t = x + 5.5; t -= (x + 0.5) * Math.log(t); let s = 1.000000000190015; for (const ci of c) s += ci / ++y; return -t + Math.log(2.5066282746310005 * s / x); }
+function gammaQ(a, x) { // funzione gamma incompleta regolarizzata superiore Q(a, x)
+  if (x <= 0) return 1;
+  const lf = -x + a * Math.log(x) - lgamma(a);
+  if (x < a + 1) { let ap = a, del = 1 / a, sum = del; for (let n = 0; n < 1000; n++) { ap++; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-15) break; } return Math.max(0, 1 - sum * Math.exp(lf)); }
+  let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
+  for (let i = 1; i < 1000; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300; c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; }
+  return Math.exp(lf) * h;
+}
+const fp = p => p < 0.001 ? (EN ? '< 0.001' : '< 0,001') : '= ' + fnum(p, 3);
+let SP = null;   // dati in attesa di conferma
+function screenData(P) {
+  const { fam, F, x, y, w, rows } = P, n = y.length, T = TX.sc, L = [];
+  P.over = false; P.nbInf = false;
+  const add = (lvl, text) => L.push({ lvl, text });
+  const rlist = idx => idx.length ? T.rowsList(idx.slice(0, 5).map(i => rows[i]).join(', ') + (idx.length > 5 ? ', …' : '')) : '';
+  const fmtv = v => Number.isInteger(v) ? fmt(v, 0) : fsig(v, 4);
+  add('ok', T.used(n, P.nTot));
+  if (P.nTot > n) add('warn', T.dropped(P.nTot - n));
+  if (n > 50000) add('err', T.tooBig); else if (n > 5000) add('warn', T.big(n));
+  // pesi
+  const wneg = [], wz = []; for (let i = 0; i < n; i++) { if (w[i] < 0) wneg.push(i); else if (w[i] === 0) wz.push(i); }
+  if (wneg.length) add('err', T.wNeg(wneg.length, rlist(wneg)));
+  if (wz.length) add('warn', T.wZero(wz.length));
+  // la risposta, secondo la famiglia
+  const ylo = Math.min(...y), yhi = Math.max(...y);
+  if (COUNT(fam)) {
+    const bad = []; for (let i = 0; i < n; i++) if (y[i] < 0 || y[i] !== Math.round(y[i])) bad.push(i);
+    if (bad.length) add('err', T.poisBad(bad.length, rlist(bad)));
+    else if (yhi === 0) add('err', T.poisZero);
+    else { let m = 0; for (const v of y) m += v; add('ok', T.poisOk(fmtv(ylo), fmtv(yhi), fsig(m / n, 3))); if (yhi <= 1 && fam === 'pois') add('warn', T.pois01); }
+  } else if (fam === 'binom') {
+    const bad = []; for (let i = 0; i < n; i++) if (y[i] < 0 || y[i] > 1) bad.push(i);
+    if (bad.length) add('err', T.binBad(bad.length, rlist(bad)));
+    else {
+      let s1 = 0, s0 = 0; for (let i = 0; i < n; i++) { s1 += w[i] * y[i]; s0 += w[i] * (1 - y[i]); }
+      const binary = Array.from(y).every(v => v === 0 || v === 1);
+      if (s1 === 0) add('err', T.binAll(0)); else if (s0 === 0) add('err', T.binAll(1));
+      else {
+        add('ok', binary ? T.binOk01(Math.round(s0), Math.round(s1)) : T.binOkProp(fmtv(ylo), fmtv(yhi)));
+        if (!binary && !P.labels.w) add('warn', T.binProp);
+        if (P.labels.w && Array.from(y).some((v, i) => Math.abs(w[i] * v - Math.round(w[i] * v)) > 1e-6)) add('warn', T.binInt);
+        if (Math.min(s0, s1) < 10) add('warn', T.events(Math.round(Math.min(s0, s1))));
+        // separazione: le x con qualche «zero» e quelle con qualche «uno»
+        let max0 = -Infinity, min0 = Infinity, max1 = -Infinity, min1 = Infinity;
+        for (let i = 0; i < n; i++) { if (!(w[i] > 0)) continue; if (y[i] < 1) { max0 = Math.max(max0, x[i]); min0 = Math.min(min0, x[i]); } if (y[i] > 0) { max1 = Math.max(max1, x[i]); min1 = Math.min(min1, x[i]); } }
+        if (max0 < min1 || max1 < min0) add('warn', T.sepFull);
+        else if (max0 === min1 || max1 === min0) add('warn', T.sepQuasi);
+      }
+    }
+  } else {
+    const bad = []; for (let i = 0; i < n; i++) if (!(y[i] > 0)) bad.push(i);
+    if (bad.length) add('err', T.gamBad(bad.length, rlist(bad)));
+    else {
+      let m = 0, v2 = 0; for (const v of y) m += v; m /= n; for (const v of y) v2 += (v - m) ** 2; const cv = Math.sqrt(v2 / (n - 1)) / m;
+      add('ok', T.gamOk(fmtv(ylo), fmtv(yhi), fnum(cv, 2)));
+      if (Array.from(y).every(v => v === Math.round(v)) && new Set(y).size <= 12) add('warn', T.gamCount);
+    }
+  }
+  // la covariata
+  const xd = new Set(x).size;
+  P.lev = new Set();
+  if (xd < 2) add('err', T.xConst);
+  else {
+    add('ok', T.xOk(fmtv(x[0]), fmtv(x[n - 1]), xd));
+    if (xd === 2) add('warn', T.x2);
+    // leva: h = 1/n + (x − x̄)² / Σ(x − x̄)², segnalata sopra 3·2/n
+    if (n >= 10 && xd > 2) {
+      let m = 0; for (const v of x) m += v; m /= n; let sxx = 0; for (const v of x) sxx += (v - m) ** 2;
+      const hi = []; for (let i = 0; i < n; i++) if (1 / n + (x[i] - m) ** 2 / sxx > 6 / n) { hi.push(i); P.lev.add(i); }
+      if (hi.length) add('warn', T.lev(hi.length, 'x = ' + hi.slice(0, 4).map(i => fmtv(x[i])).join(', ') + (hi.length > 4 ? ', …' : '')));
+      else add('ok', T.levOk);
+    }
+  }
+  if (n < 10) add('warn', T.small(n));
+  // un primo adattamento, per la dispersione e gli zeri
+  if (!L.some(c => c.lvl === 'err')) {
+    // per i conteggi il primo adattamento è quello della Poisson
+    const F0 = COUNT(fam) ? FAM.pois : F;
+    const R0 = iwls({ x, y, w, n }, F0, { type: 'glm' }, 1e-8, 50);
+    if (!R0.converged) add(fam === 'qpois' ? 'err' : 'warn', fam === 'qpois' ? T.qNoconv : T.noconv);
+    else {
+      const mu = R0.H[R0.K].mu;
+      const overOK = fam === 'pois' || (fam === 'binom' && Array.from(w).some(v => v > 1));
+      let X2 = 0, m2 = 0; for (let i = 0; i < n; i++) if (w[i] > 0) { X2 += w[i] * (y[i] - mu[i]) ** 2 / F0.V(mu[i]); m2++; }
+      const df = m2 - 2, phi = X2 / df, pU = df > 0 ? gammaQ(df / 2, X2 / 2) : 1, pL = 1 - pU;
+      if (overOK && df >= 5) {
+        if (phi > 1.2 && pU < 0.05) { add('warn', T.over(fnum(phi, 2), fnum(X2, 1), df, fp(pU))); if (fam === 'pois') P.over = true; }
+        else if (phi < 0.8 && pL < 0.05) add('warn', T.under(fnum(phi, 2), fnum(X2, 1), df, fp(pL)));
+        else add('ok', T.dispOk(fnum(phi, 2)));
+      }
+      if (fam === 'qpois') add(phi > 1.2 && pU < 0.05 ? 'ok' : 'warn', phi > 1.2 && pU < 0.05 ? T.qOk(fnum(phi, 2), fnum(Math.sqrt(phi), 2)) : T.qNoOver(fnum(phi, 2)));
+      if (fam === 'nb') {
+        const R1 = iwls({ x, y, w, n }, FAM.nb, { type: 'glm' }, 1e-8, 100);
+        if (!R1.converged) add('err', T.nbNoconv);
+        else if (R1.thetaInf) { add('err', T.nbInf); P.nbInf = true; }
+        else add('ok', T.nbOk(fsig(R1.theta, 4), fsig(R1.thetaSE, 3), fnum(R1.LR ?? NaN, 2), Number.isFinite(R1.pLR) ? fp(R1.pLR) : '–'));
+      }
+      if (fam === 'pois' || fam === 'qpois') { let o = 0, e = 0; for (let i = 0; i < n; i++) { if (y[i] === 0) o++; e += Math.exp(-mu[i]); } if (o > e + 3 * Math.sqrt(e) && o > 1.3 * e && o >= 5) add('warn', T.zeros(o, fnum(e, 1))); }
+    }
+  }
+  return L;
+}
+function showScreen(P) {
+  SP = P;
+  const L = screenData(P), T = TX.sc, icon = { ok: '●', warn: '▲', err: '■' };
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  $('checks').innerHTML = L.map(c => `<li class="${c.lvl}"><span class="ic" aria-hidden="true">${icon[c.lvl]}</span><span>${esc(c.text)}</span></li>`).join('');
+  const lvl = L.some(c => c.lvl === 'err') ? 'err' : L.some(c => c.lvl === 'warn') ? 'warn' : 'ok';
+  const over = P.over && lvl !== 'err';
+  $('verdict').className = 'verdict ' + lvl; $('verdict').textContent = over ? T.overChoose : T[lvl];
+  $('startit').disabled = lvl === 'err';
+  $('startit').textContent = over ? T.contPois : T.startLbl;
+  $('startq').hidden = $('startnb').hidden = !over;
+  $('topois').hidden = !P.nbInf;
+  $('screentitle').textContent = `${TX.title({ name: P.F.name, link: P.F.link, short: TX.short[P.fam] })} · ${P.labels.y} ~ ${P.labels.x}`;
+  // anteprima della tabella letta
+  const cols = TABLE.cols, maxc = 12, shown = cols.slice(0, maxc), nr = Math.min(8, TABLE.nrow);
+  const tag = j => j === P.cols.y ? `<span class="tag">${T.tagY}</span>` : j === P.cols.x ? `<span class="tag">${T.tagX}</span>` : j === P.cols.w ? `<span class="tag">${T.tagW}</span>` : '';
+  const sel = j => [P.cols.y, P.cols.x, P.cols.w].includes(j) ? ' class="sel"' : '';
+  let h = '<table class="pv"><thead><tr><th>#</th>' + shown.map((c, j) => `<th${sel(j)}>${esc(c.name)}${tag(j)}</th>`).join('') + '</tr></thead><tbody>';
+  for (let i = 0; i < nr; i++) h += `<tr><td>${i + 1}</td>` + shown.map((c, j) => `<td${sel(j)}>${esc(c.raw[i])}</td>`).join('') + '</tr>';
+  if (TABLE.nrow > nr) h += `<tr class="gap"><td colspan="${shown.length + 1}">${T.moreRows(TABLE.nrow - nr)}</td></tr>`;
+  const miss = c => c.raw.filter(r => r === '' || /^(NA|NaN|null|\.)$/i.test(r)).length;
+  const stat = (c, f) => { const v = c.v.filter(Number.isFinite); if (!c.numeric || !v.length) return ''; const r = f(v); return esc(Number.isInteger(r) ? fmt(r, 0) : fsig(r, 4)); };
+  h += `<tr class="sum first"><td>${T.pvType}</td>` + shown.map((c, j) => `<td${sel(j)}>${c.numeric ? T.num : T.text}</td>`).join('') + '</tr>';
+  h += `<tr class="sum"><td>${T.pvMiss}</td>` + shown.map((c, j) => `<td${sel(j)}>${miss(c)}</td>`).join('') + '</tr>';
+  h += `<tr class="sum"><td>${T.pvMin}</td>` + shown.map((c, j) => `<td${sel(j)}>${c.numeric ? stat(c, v => Math.min(...v)) : esc(T.distinct(new Set(c.raw).size))}</td>`).join('') + '</tr>';
+  h += `<tr class="sum"><td>${T.pvMax}</td>` + shown.map((c, j) => `<td${sel(j)}>${stat(c, v => Math.max(...v))}</td>`).join('') + '</tr>';
+  h += '</tbody></table>';
+  if (cols.length > maxc) h += `<p class="hint">${T.more(cols.length - maxc)}</p>`;
+  $('preview').innerHTML = h;
+  $('setup').hidden = true; $('run').hidden = true; $('screen').hidden = false; window.scrollTo(0, 0);
+  readColors(); drawScreen();
+}
+function drawScreen() {
+  if (!SP || $('screen').hidden) return;
+  const { x, y, fam } = SP, n = y.length, c = fitCanvas($('scv')), ctx = c.ctx; ctx.clearRect(0, 0, c.w, c.h);
+  const xp = (x[n - 1] - x[0]) * 0.05 || 1, xr = [x[0] - xp, x[n - 1] + xp];
+  let lo = Math.min(...y), hi = Math.max(...y); const pp = (hi - lo) * 0.06 || 1;
+  const yr = fam === 'binom' ? [-0.08, 1.08] : [lo - pp, hi + pp];
+  const A = frameAxes(ctx, c.w, c.h, xr, yr); clip(ctx, A);
+  const r = n > 400 ? 2 : n > 100 ? 3 : 4;
+  ctx.fillStyle = C.obs; ctx.globalAlpha = n > 400 ? .4 : .7; ctx.beginPath();
+  for (let i = 0; i < n; i++) { const X = A.X(x[i]), Y = A.Y(y[i]); ctx.moveTo(X + r, Y); ctx.arc(X, Y, r, 0, 2 * Math.PI); }
+  ctx.fill(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = C.est; ctx.lineWidth = 2;
+  for (const i of SP.lev) { ctx.beginPath(); ctx.arc(A.X(x[i]), A.Y(y[i]), 7, 0, 2 * Math.PI); ctx.stroke(); }
+  ctx.restore();
+  axisLabels(ctx, A, SP.labels.x, SP.labels.y);
+}
+window.addEventListener('resize', () => drawScreen());
+
+// ================= comandi =================
+function update() {
+  $('count').textContent = TX.count(cur, R.K, R.converged);
+  $('bar').style.width = (100 * cur / Math.max(1, R.K)) + '%';
+  const VS = $('versus').checked; $('t1').textContent = (VS ? TX.t1f : TX.t1)(cur); $('t2').textContent = (VS ? TX.t2f : TX.t2)(cur); $('t3').textContent = TX.t3;
+  const end = cur >= R.K;
+  ['gen', 'all'].forEach(id => $(id).disabled = end);
+  $('go').disabled = end; if (end) { running = false; $('go').textContent = EN ? 'Done' : 'Fatto'; } else $('go').textContent = running ? (EN ? 'Pause' : 'Pausa') : (EN ? 'Start' : 'Avvia');
+  $('prevstep').disabled = cur === 0; $('reset').disabled = cur === 0;
+  textAll();
+}
+function goto(k, animate = true) { k = Math.max(0, Math.min(R.K, k)); from = animate && Math.abs(k - cur) === 1 ? cur : k; cur = k; tStart = animate && from !== cur ? performance.now() : 0; update(); }
+let prev = performance.now();
+function frame(now) {
+  const dt = Math.min(0.2, (now - prev) / 1000); prev = now;
+  if (S && running && !$('run').hidden) { acc += dt; const per = 3 / +$('speed').value; if (acc >= per) { acc = 0; if (cur < R.K) goto(cur + 1); if (cur >= R.K) { running = false; update(); } } }
+  draw(now); requestAnimationFrame(frame);
+}
+function speedText() { $('speedval').textContent = EN ? `${fnum(3 / +$('speed').value, 1)} s per step` : `${fnum(3 / +$('speed').value, 1)} s per passo`; }
+$('speed').addEventListener('input', speedText); speedText();
+const errText = e => typeof e === 'string' ? e : (EN ? 'Error in the chosen values.' : 'Errore nei valori scelti.');
+function startRun(P) {
+  try { configure(P); } catch (e) { $('err').textContent = errText(e); if (typeof e !== 'string') console.error(e); $('screen').hidden = true; $('setup').hidden = false; return; }
+  $('err').textContent = ''; $('setup').hidden = true; $('screen').hidden = true; $('run').hidden = false; window.scrollTo(0, 0);
+  readColors(); legends(); running = false; cur = 0; from = 0; tStart = 0; update();
+}
+$('ok').onclick = () => {
+  let P; try { P = buildData(); } catch (e) { $('err').textContent = errText(e); if (typeof e !== 'string') console.error(e); return; }
+  $('err').textContent = '';
+  if (P.sim) startRun(P);          // dati simulati: si parte subito
+  else showScreen(P);              // dati propri: prima il controllo
+};
+$('startit').onclick = () => { if (SP && !$('startit').disabled) startRun(SP); };
+// cambio di modello dalla fase di controllo
+function switchFam(P, f) {
+  P.fam = f; P.F = FAM[f]; P.F.name = TX.fam[f];
+  document.querySelector(`input[name="fam"][value="${f}"]`).checked = true; lastFam = f; syncSetup();
+}
+$('startq').onclick = () => { if (!SP) return; switchFam(SP, 'qpois'); startRun(SP); };      // quasi-Poisson: stesse stime, si parte
+$('startnb').onclick = () => { if (!SP) return; switchFam(SP, 'nb'); showScreen(SP); };      // binomiale negativa: prima l’adattamento preliminare
+$('topois').onclick = () => { if (!SP) return; switchFam(SP, 'pois'); showScreen(SP); };
+$('screenback').onclick = () => { $('screen').hidden = true; $('setup').hidden = false; };
+// nella fase di controllo il tasto Invio equivale a «Inizia le iterazioni»
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || $('screen').hidden || $('startit').disabled || !$('startq').hidden) return;
+  const t = e.target; if (t && ['BUTTON', 'A', 'SELECT', 'TEXTAREA', 'SUMMARY', 'INPUT'].includes(t.tagName)) return;
+  e.preventDefault(); $('startit').click();
+});
+$('versus').addEventListener('change', () => { if (S) { legends(); update(); } });
+$('showtrue').addEventListener('change', () => { if (S) legends(); });
+$('back').onclick = () => { running = false; $('run').hidden = true; if (S && !S.sim && SP) { $('screen').hidden = false; drawScreen(); } else $('setup').hidden = false; };
+$('reset').onclick = () => { running = false; goto(0, false); };
+$('prevstep').onclick = () => { running = false; goto(cur - 1); };
+$('gen').onclick = () => { running = false; goto(cur + 1); };
+$('go').onclick = () => { if (cur >= R.K) return; running = !running; acc = 1e9; update(); };
+$('all').onclick = () => { running = false; goto(R.K, false); };
+readColors(); requestAnimationFrame(frame);
+window.__simul = { configure, buildData, screenData, gammaQ, iwls, parseTable, get S() { return S; }, get R() { return R; }, get cur() { return cur; }, FAM };
+})();
+
+</script>
+<script>(()=>{const s=document.querySelector('.themesel'); if(!s||!window.simulTheme) return; const mark=()=>s.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.t===simulTheme.get()))); s.addEventListener('click',e=>{const b=e.target.closest('button'); if(b){simulTheme.set(b.dataset.t); mark();}}); mark();})();</script>
+<script>
+// salva un’immagine PNG con i grafici visibili disposti come sullo schermo, più titolo, parametri e tabelle dei risultati
+(() => {
+  const btn = document.getElementById('saveimg'); if (!btn) return;
+  const toast = msg => { const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); };
+  const visible = el => el && el.offsetParent !== null && el.getBoundingClientRect().width > 0;
+  btn.addEventListener('click', () => {
+    const ov = document.getElementById('ov');
+    const root = ov && !ov.hidden ? ov : (document.getElementById('run') || document.querySelector('.layout'));
+    if (!root || root.hidden) { toast('Run a simulation first: the results screen is what gets saved.'); return; }
+    const cvs = [...root.querySelectorAll('canvas')].filter(visible);
+    if (!cvs.length) { toast('There are no charts to save.'); return; }
+    // anche le finestre di testo e i titoli delle finestre, nella loro posizione
+    const pres = [...root.querySelectorAll('pre')].filter(visible), titles = [...root.querySelectorAll('.wtitle, .htitle')].filter(visible);
+    const R = [...cvs, ...pres, ...titles].map(c => c.getBoundingClientRect());
+    const x0 = Math.min(...R.map(r => r.left)), y0 = Math.min(...R.map(r => r.top)), x1 = Math.max(...R.map(r => r.right)), y1 = Math.max(...R.map(r => r.bottom));
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue('--' + n).trim();
+    const bg = v('bg') || '#fff', ink = v('ink') || '#000', muted = v('muted') || '#666', rule = v('rule') || '#ccc';
+    // testi: titolo, parametri, e righe delle tabelle e dei riepiloghi visibili
+    const h1 = document.querySelector('#title') || document.querySelector('h1'), sub = document.querySelector('#subtitle') || document.querySelector('header p');
+    const lines = [];
+    ['count', 'eq', 'outside', 'ci', 'cov', 'ratio', 'chi'].forEach(id => { const e = document.getElementById(id); if (visible(e) && e.textContent.trim()) lines.push(e.textContent.trim()); });
+    // tabelle in colonne allineate: la prima a sinistra, le altre a destra
+    root.querySelectorAll('table').forEach(tb => { if (!visible(tb) || tb.closest('.freqwrap')) return;
+      const rows = [...tb.querySelectorAll('tr')].map(tr => [...tr.children].map(td => td.textContent.trim())).filter(c => c.some(Boolean)); if (!rows.length) return;
+      const nc = Math.max(...rows.map(r => r.length)), w = Array.from({ length: nc }, (_, j) => Math.max(...rows.map(r => (r[j] || '').length)));
+      lines.push(''); rows.forEach(r => lines.push(w.map((wj, j) => j ? (r[j] || '').padStart(wj) : (r[j] || '').padEnd(wj)).join('   '))); });
+    const s = 2, W = Math.max(x1 - x0, 760), pad = 24, headH = 74, lh = 18, footH = lines.length * lh + 46;
+    const out = document.createElement('canvas'); out.width = (W + 2 * pad) * s; out.height = (headH + (y1 - y0) + footH + pad) * s;
+    const ctx = out.getContext('2d'); ctx.scale(s, s);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, out.width, out.height);
+    ctx.fillStyle = ink; ctx.font = '500 21px "IBM Plex Serif", Georgia, serif'; ctx.textBaseline = 'top';
+    ctx.fillText(h1 ? h1.textContent.trim() : document.title, pad, pad - 4, W);
+    ctx.fillStyle = muted; ctx.font = '13px "IBM Plex Sans", Arial, sans-serif';
+    if (sub) ctx.fillText(sub.textContent.trim(), pad, pad + 26, W);
+    ctx.strokeStyle = rule; ctx.beginPath(); ctx.moveTo(pad, headH - 6); ctx.lineTo(pad + W, headH - 6); ctx.stroke();
+    cvs.forEach((c, i) => { const r = R[i]; try { ctx.drawImage(c, pad + r.left - x0, headH + r.top - y0, r.width, r.height); } catch (e) {} });
+    pres.forEach((pe, i) => { const r = R[cvs.length + i], X = pad + r.left - x0, Y = headH + r.top - y0, ls = pe.textContent.replace(/\n+$/, '').split('\n'), n = Math.max(1, Math.floor((r.height - 12) / 15));
+      ctx.save(); ctx.beginPath(); ctx.rect(X, Y, r.width, r.height); ctx.clip(); ctx.fillStyle = v('textbg') || bg; ctx.fillRect(X, Y, r.width, r.height);
+      ctx.fillStyle = ink; ctx.font = '11.5px "IBM Plex Mono", Menlo, Consolas, monospace'; ctx.textBaseline = 'top';
+      const show = ls.length > n ? [...ls.slice(0, Math.min(14, n - 6)), '   …', ...ls.slice(-(n - Math.min(14, n - 6) - 1))] : ls;
+      show.forEach((l, j) => ctx.fillText(l, X + 10, Y + 8 + j * 15)); ctx.restore(); });
+    titles.forEach((el, i) => { const r = R[cvs.length + pres.length + i], c = el.cloneNode(true); c.querySelectorAll('.tabs, button').forEach(b => b.remove());
+      ctx.fillStyle = ink; ctx.font = '600 13px "IBM Plex Sans", Arial, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(c.textContent.trim(), pad + r.left - x0 + 10, headH + r.top - y0 + r.height / 2, r.width - 20); ctx.textBaseline = 'top'; });
+    let y = headH + (y1 - y0) + 18;
+    ctx.fillStyle = ink; ctx.font = '12.5px "IBM Plex Mono", Menlo, Consolas, monospace';
+    lines.forEach(l => { ctx.fillText(l, pad, y, W); y += lh; });
+    const d = new Date(), p2 = n => String(n).padStart(2, '0');
+    ctx.fillStyle = muted; ctx.font = '11.5px "IBM Plex Sans", Arial, sans-serif';
+    ctx.fillText(`Simul2000 · Simulations in Statistics · ${d.toLocaleDateString('en-GB')} ${p2(d.getHours())}:${p2(d.getMinutes())}`, pad, y + 6);
+    const name = `simul2000_${(location.pathname.split('/').pop() || 'grafico').replace(/\.html?$/, '').replace(/^simul_/, '')}_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}.png`;
+    if (/claude/i.test(location.hostname)) { toast('Saving is not allowed in the claude.ai preview: it works when the pages are opened from the program folder.'); return; }
+    out.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast('Image saved: ' + name); }, 'image/png');
+  });
+})();
+</script>
+<script>
+(() => { const ok = document.getElementById('ok'), top = document.getElementById('oktop'); if (!ok || !top) return;
+  top.textContent = ok.textContent.trim() + ' ▶';
+  top.addEventListener('click', () => { ok.click(); const e = document.getElementById('err'); if (e && e.textContent.trim() && !document.getElementById('setup').hidden) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+})();
+</script>
+<script>(()=>{ // nell’anteprima su claude.ai ogni pagina è pubblicata a parte: i collegamenti puntano alle pagine pubblicate
+  if (!/claude/i.test(location.hostname)) return; const A = id => 'https://claude.ai/artifact/' + id;
+  const h = document.getElementById('homelink'), l = document.getElementById('langlink');
+  if (h) { h.href = A('7LfJGBvPKHLBxjGFFReBT6'); h.target = '_blank'; h.rel = 'noopener'; }
+  
+})();</script>
+<script>
+// quattro finestre ridimensionabili, come le finestre indipendenti dell’originale: divisori trascinabili,
+// bordo inferiore per l’altezza complessiva, ingrandimento di una finestra; la disposizione resta memorizzata
+(() => {
+  const g = document.querySelector('.grid4'); if (!g) return;
+  const en = document.documentElement.lang === 'en';
+  const T = en ? { max: 'Maximise window', rest: 'Restore the four windows', v: 'Resize the columns', h: 'Resize the rows', b: 'Resize the height of the windows', reset: 'Reset windows', resetT: 'Back to the initial layout of the four windows' }
+               : { max: 'Ingrandisci la finestra', rest: 'Ripristina le quattro finestre', v: 'Ridimensiona le colonne', h: 'Ridimensiona le righe', b: 'Ridimensiona l’altezza delle finestre', reset: 'Ripristina finestre', resetT: 'Torna alla disposizione iniziale delle quattro finestre' };
+  const KEY = 'simul2000-finestre-' + (location.pathname.split('/').pop() || 'pagina');
+  const wins = [...g.children].filter(e => e.classList.contains('win'));
+  wins.forEach((w, i) => w.classList.add('w' + (i + 1)));
+  const sv = document.createElement('div'), sh = document.createElement('div'), bg = document.createElement('div');
+  sv.className = 'splitv'; sh.className = 'splith'; bg.className = 'bottomgrip';
+  [[sv, T.v, 'vertical'], [sh, T.h, 'horizontal'], [bg, T.b, 'horizontal']].forEach(([e, l, o]) => { e.setAttribute('role', 'separator'); e.setAttribute('aria-orientation', o); e.setAttribute('aria-label', l); e.title = l; e.tabIndex = 0; });
+  g.append(sv, sh); g.after(bg);
+  const def = () => { const h = Math.max(300, Math.round(Math.min(innerHeight * 0.48, 420))); return { c: 0.5, r1: h, r2: h }; };
+  let L = def(); try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.c > 0 && s.r1 > 0 && s.r2 > 0) L = s; } catch (e) {}
+  const MINC = 0.18, MINR = 170;
+  const apply = () => { g.style.setProperty('--c1', L.c + 'fr'); g.style.setProperty('--c2', (1 - L.c) + 'fr'); g.style.setProperty('--r1', L.r1 + 'px'); g.style.setProperty('--r2', L.r2 + 'px'); };
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(L)); } catch (e) {} };
+  g.classList.add('resizable'); bg.classList.add('on'); apply();
+  // trascinamento dei divisori, con mouse, penna o dito
+  const drag = (el, move) => {
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); el.setPointerCapture(e.pointerId); el.classList.add('dragging');
+      const r = g.getBoundingClientRect(), start = { x: e.clientX, y: e.clientY, L: { ...L }, r };
+      const mv = ev => { move(ev, start); apply(); };
+      const up = () => { el.classList.remove('dragging'); el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); save(); };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+  };
+  drag(sv, (ev, s) => { L.c = Math.min(1 - MINC, Math.max(MINC, (ev.clientX - s.r.left) / s.r.width)); });
+  drag(sh, (ev, s) => { const tot = s.L.r1 + s.L.r2, d = ev.clientY - s.y; L.r1 = Math.min(tot - MINR, Math.max(MINR, s.L.r1 + d)); L.r2 = tot - L.r1; });
+  drag(bg, (ev, s) => { const d = ev.clientY - s.y, k = (s.L.r1 + s.L.r2 + d) / (s.L.r1 + s.L.r2); L.r1 = Math.max(MINR, Math.round(s.L.r1 * k)); L.r2 = Math.max(MINR, Math.round(s.L.r2 * k)); });
+  // anche da tastiera, con le frecce
+  const key = (el, f) => el.addEventListener('keydown', e => { const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (d) { e.preventDefault(); f(d); apply(); save(); } });
+  key(sv, d => { L.c = Math.min(1 - MINC, Math.max(MINC, L.c + d * 0.03)); });
+  key(sh, d => { const tot = L.r1 + L.r2; L.r1 = Math.min(tot - MINR, Math.max(MINR, L.r1 + d * 20)); L.r2 = tot - L.r1; });
+  key(bg, d => { L.r1 = Math.max(MINR, L.r1 + d * 15); L.r2 = Math.max(MINR, L.r2 + d * 15); });
+  // ingrandimento di una finestra: pulsante nel titolo o doppio clic sul titolo
+  const toggle = w => {
+    const on = !w.classList.contains('max');
+    wins.forEach(x => { x.classList.remove('max'); const b = x.querySelector('.winmax'); if (b) { b.textContent = '⤢'; b.title = T.max; b.setAttribute('aria-label', T.max); b.setAttribute('aria-pressed', 'false'); } });
+    g.classList.toggle('maxed', on);
+    if (on) { w.classList.add('max'); const b = w.querySelector('.winmax'); b.textContent = '⤡'; b.title = T.rest; b.setAttribute('aria-label', T.rest); b.setAttribute('aria-pressed', 'true'); }
+  };
+  wins.forEach(w => {
+    const t = w.querySelector('.wtitle'); if (!t) return;
+    // se il modulo riscrive il titolo, il testo deve stare in un elemento a sé, separato dal pulsante
+    if (t.id && !t.children.length) { const s = document.createElement('span'); s.id = t.id; s.textContent = t.textContent; t.removeAttribute('id'); t.textContent = ''; t.appendChild(s); }
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'winmax'; b.textContent = '⤢'; b.title = T.max; b.setAttribute('aria-label', T.max); b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', e => { e.stopPropagation(); toggle(w); });
+    t.appendChild(b);
+    t.addEventListener('dblclick', e => { if (!e.target.closest('button')) toggle(w); });
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && g.classList.contains('maxed')) { const w = g.querySelector('.win.max'); if (w) toggle(w); } });
+  // pulsante per tornare alla disposizione iniziale, nella barra dei comandi
+  const tb = document.querySelector('.toolbar .count');
+  if (tb) { const r = document.createElement('button'); r.type = 'button'; r.textContent = T.reset; r.title = T.resetT; r.addEventListener('click', () => { L = def(); apply(); save(); const w = g.querySelector('.win.max'); if (w) toggle(w); }); tb.before(r); }
+})();
+</script>
+<script>
+// nel quadro delle scelte il tasto Invio fa partire la simulazione, come «OK, alla simulazione»
+(() => { const s = document.getElementById('setup'), ok = document.getElementById('ok'); if (!s || !ok) return;
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.isComposing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || s.hidden) return;
+    const t = e.target; if (t && (t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'SUMMARY' || t.tagName === 'TEXTAREA')) return;
+    if (t && t !== document.body && !s.contains(t)) return;
+    e.preventDefault();
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) t.dispatchEvent(new Event('change', { bubbles: true }));
+    ok.click();
+  });
+})();
+</script>
+<script>
+// durante la simulazione il tasto Invio equivale al pulsante «Avvia» (o «Pausa», se la simulazione è in corso)
+(() => { const run = document.getElementById('run'), go = document.getElementById('go'); if (!run || !go) return;
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey || run.hidden || go.disabled) return;
+    const ov = document.getElementById('ov'); if (ov && !ov.hidden) return;
+    const t = e.target; if (t && ['BUTTON', 'A', 'SELECT', 'TEXTAREA', 'SUMMARY'].includes(t.tagName)) return;
+    e.preventDefault(); go.click();
+  });
+})();
+</script>
+<script id="langmemo">(()=>{ // ricorda l’ultima lingua usata (memoria locale del browser, nessun cookie)
+  const K = 'simul2000-lang', L = document.documentElement.lang === 'en' ? 'en' : 'it';
+  try { localStorage.setItem(K, L); } catch (e) {}
+  const a = document.getElementById('langlink');
+  if (a) a.addEventListener('click', () => { try { localStorage.setItem(K, L === 'en' ? 'it' : 'en'); } catch (e) {} });
+})();</script>
+</body>
+</html>

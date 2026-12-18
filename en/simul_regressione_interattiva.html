@@ -149,7 +149,7 @@ button[aria-pressed="true"]:not(.sw):not(.primary),button[aria-selected="true"]:
 <div class="layout">
   <section class="panel chart" aria-label="Data plane">
     <div class="chart-head">
-      <span class="eq" id="eq">ŷ = a + b·x</span>
+      <span class="eq" id="eq">ŷ = b₀ + b₁·x</span>
       <span class="coord" id="coord">x = –; y = –</span>
     </div>
     <canvas id="plot" tabindex="0" role="application" aria-label="Data plane: click to add a point, drag to move it, double-click to delete it"></canvas>
@@ -360,7 +360,7 @@ function refresh() {
   const t = F && F.df > 0 && lv > 0 && lv < 1 ? qt(1 - (1 - lv) / 2, F.df) : NaN;
   if (F) F.t = t;
   $('eq').textContent = F && Number.isFinite(F.b) ? `ŷ = ${fmt(F.a, 3)} ${sgn(F.b, 3)}·x` : (F && F.degenerate ? 'all the x are equal: the line is not determined' : 'at least two points are needed');
-  const rows = [['a, intercept', F && fmt(F.a, 3)], ['b, slope', F && fmt(F.b, 3)], ['n, number of points', String(pts.length)],
+  const rows = [['b₀, intercept', F && fmt(F.a, 3)], ['b₁, slope', F && fmt(F.b, 3)], ['n, number of points', String(pts.length)],
     ['s, residual standard deviation', F && fmt(F.s, 3)], ['r, correlation', F && fmt(F.r, 3)], ['R²', F && fmt(F.r2, 3)],
     [`t (${F && F.df > 0 ? F.df : '–'} degrees of freedom)`, fmt(t, 3)], ['x̄; ȳ', F && Number.isFinite(F.mx) ? `${fmt(F.mx, 2)}; ${fmt(F.my, 2)}` : '–']];
   $('res').innerHTML = rows.map(([k, v]) => `<tr><td>${k}</td><td>${v || '–'}</td></tr>`).join('');
@@ -527,6 +527,12 @@ window.__simul = { qt, pt, fitLS, get pts() { return pts; } };
   const h = document.getElementById('homelink'), l = document.getElementById('langlink');
   if (h) { h.href = A('7LfJGBvPKHLBxjGFFReBT6'); h.target = '_blank'; h.rel = 'noopener'; }
   if (l) { l.href = A('QGUXDjvMfigMLJYJZ8h6SD'); l.target = '_blank'; l.rel = 'noopener'; }
+})();</script>
+<script id="langmemo">(()=>{ // ricorda l’ultima lingua usata (memoria locale del browser, nessun cookie)
+  const K = 'simul2000-lang', L = document.documentElement.lang === 'en' ? 'en' : 'it';
+  try { localStorage.setItem(K, L); } catch (e) {}
+  const a = document.getElementById('langlink');
+  if (a) a.addEventListener('click', () => { try { localStorage.setItem(K, L === 'en' ? 'it' : 'en'); } catch (e) {} });
 })();</script>
 </body>
 </html>

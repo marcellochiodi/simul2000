@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+// tema dello sfondo: automatico (come il sistema), chiaro o scuro; la scelta vale per tutte le pagine di Simul2000.
+// Le pagine chiedono il tema con matchMedia('(prefers-color-scheme: dark)'): qui la risposta tiene conto della scelta fatta
+(() => {
+  const KEY = 'simul2000-tema'; let pref = 'auto';
+  try { pref = localStorage.getItem(KEY) || 'auto'; } catch (e) {}
+  const real = window.matchMedia.bind(window), sys = real('(prefers-color-scheme: dark)'), listeners = new Set();
+  const dark = () => pref === 'dark' || (pref === 'auto' && sys.matches);
+  const apply = () => { const r = document.documentElement; if (pref === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', pref); };
+  const notify = () => { const ev = { matches: dark(), media: '(prefers-color-scheme: dark)' }; listeners.forEach(f => { try { f(ev); } catch (e) {} }); };
+  const fake = { media: '(prefers-color-scheme: dark)', onchange: null, get matches() { return dark(); },
+    addEventListener: (t, f) => listeners.add(f), removeEventListener: (t, f) => listeners.delete(f), addListener: f => listeners.add(f), removeListener: f => listeners.delete(f), dispatchEvent: () => true };
+  sys.addEventListener('change', () => { if (pref === 'auto') notify(); });
+  window.matchMedia = q => (/prefers-color-scheme:\s*dark/.test(q) ? fake : real(q));
+  window.simulTheme = { get: () => pref, set(v) { pref = v; try { localStorage.setItem(KEY, v); } catch (e) {} apply(); notify(); } };
+  apply();
+})();
+</script>
+
+<title>Simul2000 · modelli lineari generalizzati interattivi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,500;1,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F5F6F8; --surface:#FFFFFF; --ink:#1D2229; --muted:#5F6875; --rule:#DDE1E6; --grid:#ECEFF2;
+  --pt:#D62A20; --line:#C9372C; --band:#C9372C; --pband:#2F4FD0; --accent:#3C5A99; --accent-ink:#FFFFFF;
+  --btn:#EEF1F4; --btn-ink:#1D2229; --sel:#E8EEF9;
+  color-scheme:light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#15181D; --surface:#1D2128; --ink:#E6E9ED; --muted:#9AA3AF; --rule:#2F353F; --grid:#262B33;
+    --pt:#FF5A4E; --line:#FF6B5E; --band:#FF8A80; --pband:#8FA8FF; --accent:#8FB0F0; --accent-ink:#11151B;
+    --btn:#2A3039; --btn-ink:#E6E9ED; --sel:#25324A; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#15181D; --surface:#1D2128; --ink:#E6E9ED; --muted:#9AA3AF; --rule:#2F353F; --grid:#262B33;
+  --pt:#FF5A4E; --line:#FF6B5E; --band:#FF8A80; --pband:#8FA8FF; --accent:#8FB0F0; --accent-ink:#11151B;
+  --btn:#2A3039; --btn-ink:#E6E9ED; --sel:#25324A; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:400 15px/1.5 "IBM Plex Sans","Helvetica Neue",Arial,sans-serif}
+.wrap{max-width:84rem;margin:0 auto;padding:1.5rem 1.25rem 2.5rem}
+header{margin-bottom:1rem}
+h1{font:500 1.6rem/1.2 "IBM Plex Serif",Georgia,serif;margin:0 0 .25rem}
+header p{margin:0;color:var(--muted);max-width:76ch}
+.panel{background:var(--surface);border:1px solid var(--rule);border-radius:8px}
+h2{font:600 .95rem/1.3 "IBM Plex Sans",Arial,sans-serif;margin:0 0 .75rem}
+button{font:inherit;font-weight:500;border:1px solid var(--rule);background:var(--btn);color:var(--btn-ink);border-radius:6px;padding:.5rem .7rem;cursor:pointer}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+button:disabled{opacity:.5;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+label.f{display:block;font-size:.88rem;color:var(--muted);margin:.6rem 0 .25rem}
+input[type=number],select{font:inherit;width:100%;padding:.35rem .5rem;border:1px solid var(--rule);border-radius:6px;background:var(--surface);color:var(--ink);font-variant-numeric:tabular-nums}
+.check{display:flex;gap:.5rem;align-items:center;font-size:.92rem;margin:.55rem 0 0;cursor:pointer}
+.check input{accent-color:var(--accent);width:1rem;height:1rem;margin:0;flex-shrink:0}
+.hint{color:var(--muted);font-size:.82rem;margin:.35rem 0 0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 19.5rem;gap:1rem;align-items:start}
+.chart{padding:.6rem .6rem .5rem}
+.chart-head{display:flex;justify-content:space-between;align-items:center;gap:.5rem 1rem;flex-wrap:wrap;padding:0 .25rem .45rem}
+.eq{font:500 1.1rem/1.3 "IBM Plex Serif",Georgia,serif;font-variant-numeric:tabular-nums}
+.coord{color:var(--muted);font-size:.85rem;font-variant-numeric:tabular-nums}
+canvas{display:block;width:100%;touch-action:none}
+#plot{height:min(70vh,36rem);cursor:crosshair}
+#plot.over{cursor:grab} #plot.drag{cursor:grabbing}
+.legend{display:flex;gap:.3rem 1rem;flex-wrap:wrap;color:var(--muted);font-size:.84rem;padding:.4rem .25rem 0}
+.legend i{display:inline-block;width:1.1rem;height:0;border-top:2.2px solid;margin-right:.35rem;vertical-align:.25rem}
+.legend b{display:inline-block;width:.6rem;height:.6rem;margin-right:.35rem;vertical-align:-.02rem}
+.side{display:flex;flex-direction:column;gap:1rem}
+.side .panel{padding:1rem}
+.cmd{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.92rem}
+td{padding:.28rem .3rem;border-bottom:1px solid var(--grid)}
+td:last-child{text-align:right}
+.row{display:flex;gap:.6rem;align-items:center}
+.row label{margin:0;flex:1}
+.row input{width:6rem;flex:0 0 auto}
+.foot{color:var(--muted);font-size:.82rem;margin-top:1rem;max-width:80ch}
+ul.how{margin:.2rem 0 0;padding-left:1.1rem;color:var(--muted);font-size:.85rem}
+ul.how li{margin:.15rem 0}
+@media (max-width:58rem){ .layout{grid-template-columns:1fr} #plot{height:26rem} }
+/* barra superiore: ritorno al menu e scelta dello sfondo */
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:.6rem 1rem;flex-wrap:wrap;margin:0 0 1.1rem}
+a.home{display:inline-flex;align-items:center;gap:.5rem;font:600 1.02rem/1.2 "IBM Plex Sans","Helvetica Neue",Arial,sans-serif;color:var(--accent-ink,var(--surface,#fff));background:var(--accent,var(--title,#3C5A99));border:1px solid var(--accent,var(--title,#3C5A99));border-radius:8px;padding:.6rem 1.1rem;text-decoration:none;box-shadow:0 2px 0 rgba(0,0,0,.18)}
+a.home:hover{filter:brightness(1.08)}
+a.home:active{transform:translateY(1px);box-shadow:none}
+a.home:focus-visible,.themesel button:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.themesel{display:inline-flex;align-items:center;gap:.25rem;font-size:.85rem;color:var(--muted)}
+.themesel > span{margin-right:.35rem}
+.themesel button{font:inherit;font-size:.85rem;padding:.32rem .65rem;border:1px solid var(--rule);background:transparent;color:var(--ink);border-radius:6px;cursor:pointer}
+.themesel button[aria-pressed="true"]{background:var(--sel,rgba(60,90,153,.14));border-color:var(--accent,var(--title,#3C5A99));font-weight:600}
+/* cornice dell’applicazione, solo sugli schermi grandi: con lo sfondo scuro l’esterno è quasi nero e il bordo più chiaro */
+:root{--outer:color-mix(in srgb,var(--bg) 86%,var(--ink));--frame:var(--rule);--frame-sh:0 12px 40px rgba(0,0,0,.14);
+  --b-hi:rgba(255,255,255,.75);--b-lo:rgba(0,0,0,.07);--b-sh:rgba(20,30,50,.20);--field:#E1ECFB;--field-bd:#7A9CD2;--field-focus:#F2F7FE;--arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%232F4F8A' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--btn2:#D9E6F8;--btn2-ink:#1B2945;--btn2-bd:#A6BDE2}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--outer:#090B0E;--frame:#3E4654;--frame-sh:0 0 0 1px rgba(255,255,255,.03),0 18px 50px rgba(0,0,0,.7);
+  --b-hi:rgba(255,255,255,.10);--b-lo:rgba(0,0,0,.35);--b-sh:rgba(0,0,0,.6);--field:#22324B;--field-bd:#5C7DB4;--field-focus:#2A3D5C;--arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23A9C4F0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--btn2:#2A3B58;--btn2-ink:#E7EDF7;--btn2-bd:#4A5F86}}
+:root[data-theme="dark"]{--outer:#090B0E;--frame:#3E4654;--frame-sh:0 0 0 1px rgba(255,255,255,.03),0 18px 50px rgba(0,0,0,.7);
+  --b-hi:rgba(255,255,255,.10);--b-lo:rgba(0,0,0,.35);--b-sh:rgba(0,0,0,.6);--field:#22324B;--field-bd:#5C7DB4;--field-focus:#2A3D5C;--arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23A9C4F0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");--btn2:#2A3B58;--btn2-ink:#E7EDF7;--btn2-bd:#4A5F86}
+@media (min-width:60rem){
+  body{background:var(--outer)}
+  .wrap{width:calc(100% - 2.5rem);background:var(--bg);border:1px solid var(--frame);border-radius:16px;box-shadow:var(--frame-sh);margin:1.25rem auto 1.5rem;padding-left:1.75rem;padding-right:1.75rem}
+}
+/* tutto ciò che si può premere ha l’aspetto di un pulsante; pannelli e tabelle restano piatti */
+button:not(.sw){background-image:linear-gradient(180deg,var(--b-hi),transparent 55%,var(--b-lo));border-bottom-width:2px;border-bottom-color:color-mix(in srgb,var(--ink) 28%,var(--rule));box-shadow:inset 0 1px 0 var(--b-hi),0 1px 3px var(--b-sh);transition:transform .08s ease,box-shadow .08s ease}
+button:not(.sw):hover:not(:disabled){transform:translateY(-1px);box-shadow:inset 0 1px 0 var(--b-hi),0 3px 7px var(--b-sh)}
+button:not(.sw):active:not(:disabled){transform:translateY(1px);box-shadow:inset 0 2px 4px var(--b-lo)}
+button:disabled{background-image:none;box-shadow:none;transform:none}
+@media (prefers-reduced-motion: reduce){button:not(.sw){transition:none}button:not(.sw):hover:not(:disabled),button:not(.sw):active:not(:disabled){transform:none}}
+/* i campi in cui si scrive o si sceglie un valore hanno uno sfondo grigio, come caselle */
+/* campi da compilare: azzurri con bordo blu, disegnati senza lo stile di sistema del browser */
+input[type=number],select,textarea{-webkit-appearance:none;appearance:none;background-color:var(--field);border:1.5px solid var(--field-bd);border-radius:6px;box-shadow:inset 0 1px 3px var(--b-lo);color:var(--ink)}
+input[type=number]{-moz-appearance:textfield}
+select{background-image:var(--arrow);background-repeat:no-repeat;background-position:right .6rem center;background-size:12px 8px;padding-right:2rem}
+input[type=number]:focus,select:focus,textarea:focus{background-color:var(--field-focus);border-color:var(--accent,#3C5A99)}
+/* pulsanti secondari colorati (azzurro chiaro, o blu scuro con lo sfondo scuro); quelli principali restano nel colore d’accento */
+button:not(.sw):not(.primary):not(:disabled){background-color:var(--btn2);color:var(--btn2-ink);border-color:var(--btn2-bd);border-bottom-color:color-mix(in srgb,var(--btn2-bd) 65%,var(--ink))}
+button[aria-pressed="true"]:not(.sw):not(.primary),button[aria-selected="true"]:not(.sw):not(.primary){background-color:var(--accent,#3C5A99);color:var(--accent-ink,var(--surface,#fff));border-color:var(--accent,#3C5A99)}
+/* pulsante per salvare l’immagine e messaggio temporaneo */
+.topbar .savebtn{margin-left:auto}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 1.2rem);transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:.6rem 1rem;border-radius:8px;font-size:.9rem;max-width:min(90vw,34rem);z-index:50;box-shadow:0 6px 20px rgba(0,0,0,.3)}
+/* OK ripetuto in cima al quadro delle scelte */
+.gotop{display:flex;align-items:center;gap:.5rem 1rem;flex-wrap:wrap;margin:0 0 1rem}
+.gotop button{padding:.7rem 1.5rem;font-size:1.02rem}
+.langlink{display:inline-flex;align-items:center;font:600 .9rem/1.2 "IBM Plex Sans",Arial,sans-serif;color:var(--accent,var(--title,#3C5A99));text-decoration:none;border:1.5px solid var(--accent,var(--title,#3C5A99));border-radius:6px;padding:.32rem .7rem}
+.langlink:hover{background:var(--sel,rgba(60,90,153,.12))}
+.helpbtn{display:inline-flex;align-items:center;gap:.3rem;font:600 .9rem/1.2 "IBM Plex Sans",Arial,sans-serif;color:var(--accent,#3C5A99);text-decoration:none;border:1.5px solid var(--accent,#3C5A99);border-radius:6px;padding:.32rem .7rem}
+.helpbtn:hover{background:var(--sel,rgba(60,90,153,.12))}
+.topbar .helpbtn{margin-left:auto}
+.topbar .helpbtn + .savebtn{margin-left:0}
+
+/* GLM interattivo */
+.eq.warn{color:var(--err,#B3261E);font-weight:500;font-size:.95rem}
+.radio{display:flex;gap:.5rem;align-items:center;font-size:.9rem;margin:.35rem 0 0;cursor:pointer}
+.radio input{accent-color:var(--accent);margin:0;flex-shrink:0}
+#res td:not(:first-child){text-align:right;white-space:nowrap}
+#res td:nth-child(3){padding-left:.9rem}
+#res tr.hd td{color:var(--muted);font-size:.8rem;padding-top:0}
+.overbadge{font-weight:600;font-size:.88rem;color:#8A5E00;background:#FFF3D6;border:1px solid #E7C670;border-radius:6px;padding:.15rem .5rem}
+:root[data-theme="dark"] .overbadge{color:#F2C14E;background:#2E2614;border-color:#6B5520}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .overbadge{color:#F2C14E;background:#2E2614;border-color:#6B5520}}
+.legend b.ring{background:transparent!important;border:2px solid;border-radius:50%;width:.7rem;height:.7rem;vertical-align:-.12rem}
+#res tr.flag td{color:#B07800;font-weight:600}
+.stepsbar{display:flex;align-items:center;gap:.8rem;flex-wrap:wrap;padding:.6rem .25rem 0}
+.stepsbar span{color:var(--muted);font-size:.85rem}
+#stepsbox{border-top:1px solid var(--rule);margin-top:.6rem;padding-top:.4rem}
+#steps{height:15rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="topbar"><a class="home" id="homelink" href="index.html">← Menu iniziale</a><a class="langlink" id="langlink" href="en/simul_glm_interattivo.html" hreflang="en" lang="en">English</a><a class="helpbtn" id="helplink" href="aiuto_glm_interattivo.html">? Guida</a><button type="button" class="savebtn" id="saveimg" title="Salva un’immagine PNG con il grafico, i parametri e i risultati">Salva immagine</button><div class="themesel" role="group" aria-label="Sfondo della pagina"><span>Sfondo</span><button type="button" data-t="auto">automatico</button><button type="button" data-t="light">chiaro</button><button type="button" data-t="dark">scuro</button></div></div>
+<header>
+  <h1>Modelli lineari generalizzati interattivi</h1>
+  <p>Si inseriscono i punti con il mouse o con il dito e li si sposta: la curva stimata della media e la sua banda di confidenza si aggiornano mentre il punto si muove. Logistica, Poisson e gamma, con la y vincolata ai valori ammessi dal modello.</p>
+</header>
+
+<div class="layout">
+  <section class="panel chart" aria-label="Piano dei dati">
+    <div class="chart-head">
+      <span class="eq" id="eq">logit(μ̂) = b₀ + b₁·x</span>
+      <span class="overbadge" id="overbadge" hidden></span>
+      <span class="coord" id="coord">x = –; y = –</span>
+    </div>
+    <canvas id="plot" tabindex="0" role="application" aria-label="Piano dei dati: clic per aggiungere un punto, trascina per spostarlo, doppio clic per eliminarlo"></canvas>
+    <div class="legend" id="legend"></div>
+    <div class="stepsbar"><button type="button" id="stepsbtn" aria-expanded="false" aria-controls="stepsbox">Mostra i passi dell’IWLS</button><span id="stepshead"></span></div>
+    <div id="stepsbox" hidden>
+      <canvas id="steps" role="img" aria-label="Grafico dei passi dell’IWLS: punti, curve dei passi intermedi tratteggiate e curva finale"></canvas>
+    </div>
+  </section>
+
+  <div class="side">
+    <section class="panel" aria-label="Modello">
+      <h2>Modello</h2>
+      <label class="radio"><input type="radio" name="fam" value="binom" checked> Logistica (y = 0 oppure 1), legame logit</label>
+      <label class="radio"><input type="radio" name="fam" value="pois"> Poisson (y = 0, 1, 2, …), legame log</label>
+      <label class="radio"><input type="radio" name="fam" value="gamma"> Gamma (y &gt; 0), legame log</label>
+      <p class="hint" id="famhint"></p>
+    </section>
+
+    <section class="panel" aria-label="Comandi">
+      <div class="cmd">
+        <button id="restart">Ricomincia</button>
+        <button id="example" class="primary">Punti di esempio</button>
+        <button id="undo">Elimina l’ultimo</button>
+        <button id="randomize">Nuovi punti</button>
+      </div>
+      <ul class="how">
+        <li>clic su uno spazio vuoto: aggiunge un punto</li>
+        <li>trascinamento: sposta un punto</li>
+        <li>doppio clic o clic destro: elimina un punto (sul telefono, tieni premuto)</li>
+      </ul>
+    </section>
+
+    <section class="panel" aria-label="Opzioni">
+      <h2>Opzioni</h2>
+      <label class="check"><input type="checkbox" id="cband" checked> banda di confidenza per la media</label>
+      <label class="check"><input type="checkbox" id="live" checked> aggiornamento continuo</label>
+      <div class="row" style="margin-top:.6rem"><label class="f" for="conf">1 − α</label><input type="number" id="conf" value="0.95" min="0.5" max="0.999" step="0.005"></div>
+      <label class="f" for="palette">Colori</label>
+      <select id="palette"><option value="orig">Originale di Simul2000</option><option value="cb">Adatta ai daltonici</option></select>
+    </section>
+
+    <section class="panel" aria-label="Risultati">
+      <h2 id="restitle">Regressione logistica</h2>
+      <table><tbody id="res"></tbody></table>
+    </section>
+  </div>
+</div>
+
+<p class="foot">Le stime sono di massima verosimiglianza, calcolate a ogni spostamento con i minimi quadrati pesati iterati fino alla convergenza. Banda di confidenza per la media: sulla scala del predittore lineare η̂(x) ± q·se(η̂(x)), con se²(η̂(x)) = Var(b₀) + 2x·Cov(b₀, b₁) + x²·Var(b₁) dalla matrice φ(X′WX)⁻¹, poi riportata sulla scala di μ con l’inversa del legame; per questo non è simmetrica attorno alla curva e resta fra 0 e 1 nella logistica e positiva nella Poisson e nella gamma. q è il quantile della normale per logistica e Poisson (φ = 1) e della t di Student con n − 2 gradi di libertà per la gamma, dove φ è stimato con la statistica di Pearson. Nella logistica, se gli 0 e gli 1 sono separati da un valore di x, la stima di massima verosimiglianza non esiste. I punti con influenza elevata, cioè con distanza di Cook maggiore di 4/n, sono cerchiati; per la Poisson compare un avviso quando la sovradispersione φ̂ = X²/(n − 2) è significativa (da 10 punti in su). Il pulsante “Mostra i passi dell’IWLS” apre un grafico con le curve dei passi successivi dell’algoritmo, partendo dalla media di y; il grafico si aggiorna quando si rilascia il punto.</p>
+</div>
+
+<script>
+(() => {
+'use strict';
+const EN = document.documentElement.lang === 'en';
+const LOC = EN ? 'en-GB' : 'it-IT';
+const $ = id => document.getElementById(id);
+const fmt = (x, d) => Number.isFinite(x) ? x.toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−') : '–';
+const sgn = (x, d) => (x < 0 ? '− ' : '+ ') + fmt(Math.abs(x), d);
+const radio = name => document.querySelector(`input[name="${name}"]:checked`).value;
+
+// ================= testi =================
+const TX = EN ? {
+  eq: { binom: (a, b) => `logit(μ̂) = ${a} ${b}·x`, pois: (a, b) => `log(μ̂) = ${a} ${b}·x`, gamma: (a, b) => `log(μ̂) = ${a} ${b}·x` },
+  few: 'at least two points with different x are needed', xconst: 'all the x are equal: the curve is not determined',
+  sep: 'complete separation: all the 0s are on one side and all the 1s on the other — the estimate does not exist',
+  quasi: 'quasi-complete separation: 0s and 1s overlap at a single x — the estimate does not exist',
+  allSame: v => `all the y are ${v}: the estimate does not exist`, allZero: 'all the y are 0: the estimate does not exist',
+  noconv: 'the algorithm does not converge: the estimate may not exist',
+  rows: { est: 'estimate', se: 's.e.', a: 'b₀, intercept', b: 'b₁, coefficient of x', n: 'n, number of points',
+    dev: 'residual deviance', dev0: 'null deviance', df: 'degrees of freedom', phi: 'φ̂, dispersion (Pearson)', alpha: 'α̂, shape (max. likelihood)', q: (k, df) => k === 'z' ? 'z, normal quantile' : `t (${df} degrees of freedom)` },
+  res: { binom: 'Logistic regression', pois: 'Poisson regression', gamma: 'Gamma regression, log link' },
+  legend: () => `<span><b style="background:${C.pt}"></b>points</span><span><i style="border-color:${C.line}"></i>estimated mean μ̂(x)</span><span><i style="border-color:${C.band}"></i>confidence band for the mean</span><span><b class="ring" style="border-color:${C.infl}"></b>high influence (Cook’s distance &gt; 4/n)</span>`,
+  over: (p, pv) => `▲ overdispersion: φ̂ = ${p} (p ${pv})`, dispRow: 'φ̂, dispersion (X²/d.f.)', inflRow: 'points with high influence',
+  empty: 'Click to add points, or press “Example points”',
+  stepsShow: 'Show the IWLS steps', stepsHide: 'Hide the IWLS steps',
+  stepsHead: k => `IWLS steps from the mean of y: ${k} step${k === 1 ? '' : 's'} to convergence`,
+  lab0: 'step 0', labMid: 'intermediate steps', labFin: 'final estimate',
+  stepsWait: 'Release the point to see the steps', stepsNone: 'No steps: the estimate cannot be computed',
+  stepsLegend: () => `<span><b style="background:${C.pt}"></b>points</span><span><i style="border-color:${C.muted};border-top-style:dashed"></i>step 0: mean of y</span><span><i style="border-color:${C.band};border-top-style:dashed"></i>intermediate steps</span><span><i style="border-color:${C.line}"></i>final estimate</span>`,
+  hint: { binom: 'y is 0 or 1: a point snaps to the nearer of the two rows.', pois: 'y is a count: a point snaps to the nearest integer, from 0 upwards.', gamma: 'y is positive: a point cannot go below the x axis.' }
+} : {
+  eq: { binom: (a, b) => `logit(μ̂) = ${a} ${b}·x`, pois: (a, b) => `log(μ̂) = ${a} ${b}·x`, gamma: (a, b) => `log(μ̂) = ${a} ${b}·x` },
+  few: 'servono almeno due punti con x diverse', xconst: 'tutte le x sono uguali: la curva non è determinata',
+  sep: 'separazione completa: tutti gli 0 stanno da una parte e tutti gli 1 dall’altra — la stima non esiste',
+  quasi: 'separazione quasi completa: 0 e 1 si sovrappongono in una sola x — la stima non esiste',
+  allSame: v => `tutte le y valgono ${v}: la stima non esiste`, allZero: 'tutte le y valgono 0: la stima non esiste',
+  noconv: 'l’algoritmo non converge: la stima potrebbe non esistere',
+  rows: { est: 'stima', se: 'e.s.', a: 'b₀, intercetta', b: 'b₁, coefficiente di x', n: 'n, numero di punti',
+    dev: 'devianza residua', dev0: 'devianza nulla', df: 'gradi di libertà', phi: 'φ̂, dispersione (Pearson)', alpha: 'α̂, forma (mass. verosimiglianza)', q: (k, df) => k === 'z' ? 'z, quantile della normale' : `t (${df} gradi di libertà)` },
+  res: { binom: 'Regressione logistica', pois: 'Regressione di Poisson', gamma: 'Regressione gamma, legame log' },
+  legend: () => `<span><b style="background:${C.pt}"></b>punti</span><span><i style="border-color:${C.line}"></i>media stimata μ̂(x)</span><span><i style="border-color:${C.band}"></i>banda di confidenza per la media</span><span><b class="ring" style="border-color:${C.infl}"></b>influenza elevata (distanza di Cook &gt; 4/n)</span>`,
+  over: (p, pv) => `▲ sovradispersione: φ̂ = ${p} (p ${pv})`, dispRow: 'φ̂, dispersione (X²/g.d.l.)', inflRow: 'punti con influenza elevata',
+  empty: 'Fai clic per inserire i punti, oppure premi “Punti di esempio”',
+  stepsShow: 'Mostra i passi dell’IWLS', stepsHide: 'Nascondi i passi dell’IWLS',
+  stepsHead: k => `Passi dell’IWLS partendo dalla media di y: ${k} ${k === 1 ? 'passo' : 'passi'} fino alla convergenza`,
+  lab0: 'passo 0', labMid: 'passi intermedi', labFin: 'stima finale',
+  stepsWait: 'Rilascia il punto per vedere i passi', stepsNone: 'Nessun passo: la stima non si può calcolare',
+  stepsLegend: () => `<span><b style="background:${C.pt}"></b>punti</span><span><i style="border-color:${C.muted};border-top-style:dashed"></i>passo 0: media di y</span><span><i style="border-color:${C.band};border-top-style:dashed"></i>passi intermedi</span><span><i style="border-color:${C.line}"></i>stima finale</span>`,
+  hint: { binom: 'La y vale 0 o 1: il punto si aggancia alla più vicina delle due righe.', pois: 'La y è un conteggio: il punto si aggancia all’intero più vicino, da 0 in su.', gamma: 'La y è positiva: il punto non può scendere sotto l’asse delle x.' }
+};
+
+// ================= funzioni matematiche =================
+function lgamma(x) {
+  if (x < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * x))) - lgamma(1 - x);
+  x -= 1;
+  const c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+  let a = c[0]; const t = x + 7.5;
+  for (let i = 1; i < 9; i++) a += c[i] / (x + i);
+  return 0.5 * Math.log(2 * Math.PI) + (x + 0.5) * Math.log(t) - t + Math.log(a);
+}
+function digamma(x) { let r = 0; while (x < 6) { r -= 1 / x; x += 1; } const f = 1 / (x * x); return r + Math.log(x) - 0.5 / x - f * (1 / 12 - f * (1 / 120 - f * (1 / 252 - f * (1 / 240 - f / 132)))); }
+function trigamma(x) { let r = 0; while (x < 6) { r += 1 / (x * x); x += 1; } const f = 1 / (x * x); return r + 1 / x + f / 2 + (1 / x) * f * (1 / 6 - f * (1 / 30 - f * (1 / 42 - f / 30))); }
+function betacf(a, b, x) {
+  let c = 1, d = 1 - (a + b) * x / (a + 1); if (Math.abs(d) < 1e-300) d = 1e-300; d = 1 / d; let h = d;
+  for (let m = 1; m <= 300; m++) {
+    const m2 = 2 * m; let aa = m * (b - m) * x / ((a + m2 - 1) * (a + m2));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; h *= d * c;
+    aa = -(a + m) * (a + b + m) * x / ((a + m2) * (a + m2 + 1));
+    d = 1 + aa * d; if (Math.abs(d) < 1e-300) d = 1e-300; c = 1 + aa / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del;
+    if (Math.abs(del - 1) < 1e-14) break;
+  }
+  return h;
+}
+function ibeta(x, a, b) {
+  if (x <= 0) return 0; if (x >= 1) return 1;
+  const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? bt * betacf(a, b, x) / a : 1 - bt * betacf(b, a, 1 - x) / b;
+}
+const pt = (t, df) => { const p = 0.5 * ibeta(df / (df + t * t), df / 2, 0.5); return t >= 0 ? 1 - p : p; };
+function qt(p, df) { let lo = 0, hi = 1; while (pt(hi, df) < p) hi *= 2; for (let i = 0; i < 100; i++) { const mid = (lo + hi) / 2; if (pt(mid, df) < p) lo = mid; else hi = mid; } return (lo + hi) / 2; }
+function gammaQ(a, x) { // gamma incompleta regolarizzata superiore Q(a, x)
+  if (x <= 0) return 1;
+  const lf = -x + a * Math.log(x) - lgamma(a);
+  if (x < a + 1) { let ap = a, del = 1 / a, sum = del; for (let n = 0; n < 1000; n++) { ap++; del *= x / ap; sum += del; if (Math.abs(del) < Math.abs(sum) * 1e-15) break; } return Math.max(0, 1 - sum * Math.exp(lf)); }
+  let b = x + 1 - a, c = 1e300, d = 1 / b, h = d;
+  for (let i = 1; i < 1000; i++) { const an = -i * (i - a); b += 2; d = an * d + b; if (Math.abs(d) < 1e-300) d = 1e-300; c = b + an / c; if (Math.abs(c) < 1e-300) c = 1e-300; d = 1 / d; const del = d * c; h *= del; if (Math.abs(del - 1) < 1e-15) break; }
+  return Math.exp(lf) * h;
+}
+function qnorm(p) { // Acklam, con un passo di Newton
+  const a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.3577518672690, -30.66479806614716, 2.506628277459239],
+    b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572],
+    c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783],
+    d = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416];
+  const pl = 0.02425; let q, r, x;
+  if (p < pl) { q = Math.sqrt(-2 * Math.log(p)); x = (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  else if (p <= 1 - pl) { q = p - 0.5; r = q * q; x = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1); }
+  else { q = Math.sqrt(-2 * Math.log(1 - p)); x = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  return x;
+}
+
+// ================= generatore di base =================
+// congruenziale moltiplicativo di Park e Miller: a = 48271, m = 2^31 − 1
+let state = 1, spare = null;
+function setSeed(s) { state = (Math.abs(Math.floor(s)) % 2147483646) + 1; spare = null; }
+function unif() { state = (state * 48271) % 2147483647; return state / 2147483647; }
+function upos() { let u; do u = unif(); while (u <= 0 || u >= 1); return u; }
+function rnorm() { if (spare !== null) { const z = spare; spare = null; return z; } const r = Math.sqrt(-2 * Math.log(upos())), t = 2 * Math.PI * unif(); spare = r * Math.sin(t); return r * Math.cos(t); }
+function rgamma1(a) { if (a < 1) return rgamma1(a + 1) * Math.pow(upos(), 1 / a); const d = a - 1 / 3, c = 1 / Math.sqrt(9 * d);
+  for (;;) { let x, v; do { x = rnorm(); v = 1 + c * x; } while (v <= 0); v = v * v * v; const u = upos(); if (u < 1 - 0.0331 * x ** 4) return d * v; if (Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) return d * v; } }
+function rpois(mu) { const u = unif(); let k = 0, p = Math.exp(-mu), F = p; while (u > F && k < 5000) { k++; p *= mu / k; F += p; } return k; }
+
+// ================= famiglie =================
+const EPS = 2.220446e-16;
+const expit = e => { const t = Math.max(-30, Math.min(30, e)); return 1 / (1 + Math.exp(-t)); };
+const xlogy = (y, r) => y > 0 ? y * Math.log(r) : 0;
+const FAM = {
+  binom: { inv: expit, lf: p => Math.log(p / (1 - p)), dmu: m => Math.max(m * (1 - m), EPS), V: m => m * (1 - m),
+    dev: (y, m) => 2 * (xlogy(y, y / m) + xlogy(1 - y, (1 - y) / (1 - m))), mstart: y => (y + 0.5) / 2,
+    YR: [-0.1, 1.1], ystep: 0.2 },
+  pois: { inv: e => Math.exp(Math.min(e, 700)), lf: Math.log, dmu: m => Math.max(m, EPS), V: m => m,
+    dev: (y, m) => 2 * (xlogy(y, y / m) - (y - m)), mstart: y => y + 0.1, YR: [-0.6, 20.6], ystep: 2 },
+  gamma: { inv: e => Math.exp(Math.min(e, 700)), lf: Math.log, dmu: m => Math.max(m, EPS), V: m => m * m,
+    dev: (y, m) => -2 * (Math.log(y / m) - (y - m) / m), mstart: y => y, YR: [0, 20.6], ystep: 2, estPhi: true }
+};
+const XR = [0, 10];
+const YMIN_GAMMA = 0.1;
+let fam = radio('fam'), F = FAM[fam];
+// aggancio della y secondo la famiglia
+const snapY = y => fam === 'binom' ? (y >= 0.5 ? 1 : 0) : fam === 'pois' ? Math.max(0, Math.min(20, Math.round(y))) : Math.max(YMIN_GAMMA, Math.min(20, y));
+const clampX = x => Math.max(XR[0], Math.min(XR[1], x));
+
+// ================= stima: IWLS fino alla convergenza (non mostrato) =================
+function fit(P) {
+  const n = P.length; if (n < 2) return { n, msg: TX.few };
+  const x = P.map(p => p[0]), y = P.map(p => p[1]);
+  const xmin = Math.min(...x), xmax = Math.max(...x);
+  if (xmax - xmin < 1e-9) return { n, msg: TX.xconst };
+  if (fam === 'binom') {
+    const s1 = y.reduce((a, b) => a + b, 0);
+    if (s1 === 0) return { n, msg: TX.allSame(0) }; if (s1 === n) return { n, msg: TX.allSame(1) };
+    let max0 = -Infinity, min0 = Infinity, max1 = -Infinity, min1 = Infinity;
+    for (let i = 0; i < n; i++) { if (y[i] === 0) { max0 = Math.max(max0, x[i]); min0 = Math.min(min0, x[i]); } else { max1 = Math.max(max1, x[i]); min1 = Math.min(min1, x[i]); } }
+    if (max0 < min1 || max1 < min0) return { n, msg: TX.sep, sep: true };
+    if (max0 === min1 || max1 === min0) return { n, msg: TX.quasi, sep: true };
+  }
+  if (fam === 'pois' && y.every(v => v === 0)) return { n, msg: TX.allZero };
+  let mu = y.map(v => F.mstart(v)), eta = mu.map(F.lf), b = [0, 0], dev = Infinity, conv = false;
+  for (let it = 0; it < 100; it++) {
+    let s11 = 0, s12 = 0, s22 = 0, t1 = 0, t2 = 0;
+    for (let i = 0; i < n; i++) { const d = F.dmu(mu[i]), w = d * d / Math.max(F.V(mu[i]), 1e-300), z = eta[i] + (y[i] - mu[i]) / d; s11 += w; s12 += w * x[i]; s22 += w * x[i] * x[i]; t1 += w * z; t2 += w * x[i] * z; }
+    const det = s11 * s22 - s12 * s12; if (!(det > 0)) break;
+    b = [(s22 * t1 - s12 * t2) / det, (s11 * t2 - s12 * t1) / det];
+    for (let i = 0; i < n; i++) { eta[i] = b[0] + b[1] * x[i]; mu[i] = F.inv(eta[i]); }
+    const dold = dev; dev = 0; for (let i = 0; i < n; i++) dev += F.dev(y[i], mu[i]);
+    if (!Number.isFinite(dev)) break;
+    if (Math.abs(dev - dold) / (Math.abs(dev) + 0.1) < 1e-10) { conv = true; break; }
+  }
+  if (!conv || Math.abs(b[0]) > 60 || Math.abs(b[1]) > 60) return { n, msg: TX.noconv };
+  // matrice di varianze e covarianze φ (X′WX)⁻¹ nella stima finale
+  let a11 = 0, a12 = 0, a22 = 0, pear = 0;
+  for (let i = 0; i < n; i++) { const d = F.dmu(mu[i]), w = d * d / F.V(mu[i]); a11 += w; a12 += w * x[i]; a22 += w * x[i] * x[i]; pear += (y[i] - mu[i]) ** 2 / F.V(mu[i]); }
+  const df = n - 2, phi = F.estPhi ? (df > 0 ? pear / df : NaN) : 1, det = a11 * a22 - a12 * a12;
+  const V = [phi * a22 / det, -phi * a12 / det, phi * a11 / det];
+  let ybar = y.reduce((a, c) => a + c, 0) / n, dev0 = 0; for (const v of y) dev0 += F.dev(v, ybar);
+  const R = { n, b, V, se: [Math.sqrt(V[0]), Math.sqrt(V[2])], dev, dev0, df, phi };
+  // leva hᵢ = wᵢ (1, xᵢ)(X′WX)⁻¹(1, xᵢ)′ e distanza di Cook Dᵢ = rᵢ² hᵢ / (φ p (1 − hᵢ)²), con rᵢ residuo di Pearson e p = 2
+  R.cook = new Array(n); R.infl = [];
+  for (let i = 0; i < n; i++) {
+    const d = F.dmu(mu[i]), w = d * d / F.V(mu[i]), h = w * (a22 - 2 * a12 * x[i] + a11 * x[i] * x[i]) / det;
+    const r2 = (y[i] - mu[i]) ** 2 / F.V(mu[i]), D = h < 1 ? r2 * h / (phi * 2 * (1 - h) ** 2) : Infinity;
+    R.cook[i] = D; if (D > 4 / n) R.infl.push(i);
+  }
+  // dispersione per la Poisson: X²/g.d.l. con il test del χ² (segnalata da 10 punti in su)
+  if (fam === 'pois' && df > 0) { R.disp = pear / df; R.pDisp = gammaQ(df / 2, pear / 2); R.over = n >= 10 && R.disp > 1.2 && R.pDisp < 0.05; }
+  if (fam === 'gamma') { // forma α per massima verosimiglianza: log α − ψ(α) = d̄
+    let dd = 0; for (let i = 0; i < n; i++) dd += -Math.log(y[i] / mu[i]) + (y[i] - mu[i]) / mu[i]; dd /= n;
+    let a = NaN; if (dd > 0) { a = (3 - dd + Math.sqrt((dd - 3) ** 2 + 24 * dd)) / (12 * dd); for (let it = 0; it < 60; it++) { const f = Math.log(a) - digamma(a) - dd, fp = 1 / a - trigamma(a), nx = a - f / fp; a = nx > 0 ? nx : a / 2; if (Math.abs(f) < 1e-12) break; } }
+    R.alpha = a;
+  }
+  return R;
+}
+
+// passi dell’IWLS dal modello con la sola intercetta (μᵢ = ȳ), per il grafico piccolo
+function iwlsSteps(P) {
+  const n = P.length, x = P.map(p => p[0]), y = P.map(p => p[1]);
+  const ybar = y.reduce((a, c) => a + c, 0) / n;
+  let mu = new Array(n).fill(ybar), eta = mu.map(F.lf), dev = Infinity;
+  const B = [[F.lf(ybar), 0]];
+  for (let it = 0; it < 25; it++) {
+    let s11 = 0, s12 = 0, s22 = 0, t1 = 0, t2 = 0;
+    for (let i = 0; i < n; i++) { const d = F.dmu(mu[i]), w = d * d / Math.max(F.V(mu[i]), 1e-300), z = eta[i] + (y[i] - mu[i]) / d; s11 += w; s12 += w * x[i]; s22 += w * x[i] * x[i]; t1 += w * z; t2 += w * x[i] * z; }
+    const det = s11 * s22 - s12 * s12; if (!(det > 0)) break;
+    const b = [(s22 * t1 - s12 * t2) / det, (s11 * t2 - s12 * t1) / det];
+    for (let i = 0; i < n; i++) { eta[i] = b[0] + b[1] * x[i]; mu[i] = F.inv(eta[i]); }
+    B.push(b);
+    const dold = dev; dev = 0; for (let i = 0; i < n; i++) dev += F.dev(y[i], mu[i]);
+    if (!Number.isFinite(dev) || Math.abs(dev - dold) / (Math.abs(dev) + 0.1) < 1e-10) break;
+  }
+  return B;
+}
+
+// ================= colori =================
+const C = {};
+let palette = 'orig';
+try { palette = localStorage.getItem('simul2000-colori-glmdrag') || 'orig'; } catch (e) {}
+$('palette').value = palette;
+function readColors() {
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue('--' + n).trim();
+  ['grid', 'muted', 'rule', 'ink', 'surface', 'pt', 'line', 'band', 'accent'].forEach(n => C[n] = v(n));
+  C.infl = matchMedia('(prefers-color-scheme: dark)').matches ? '#F2C14E' : '#B07800';
+  if (palette === 'cb') { const dark = matchMedia('(prefers-color-scheme: dark)').matches; Object.assign(C, { pt: '#D55E00', line: dark ? '#F2F4F7' : '#1D2229', band: dark ? '#56B4E9' : '#0072B2' }); }
+  $('legend').innerHTML = TX.legend();
+  redraw();
+}
+$('palette').onchange = () => { palette = $('palette').value; try { localStorage.setItem('simul2000-colori-glmdrag', palette); } catch (e) {} readColors(); };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', readColors);
+
+// ================= dati e risultati =================
+let pts = [], fitShown = null, drag = -1, hover = -1;
+function refresh() {
+  if ($('live').checked || drag < 0) fitShown = fit(pts);
+  const R = fitShown, lv = +$('conf').value, ok = R && R.b && !R.msg;
+  // quantile: normale per binomiale e Poisson (φ = 1), t di Student con n − 2 g.d.l. per la gamma (φ stimato)
+  let q = NaN, qk = fam === 'gamma' ? 't' : 'z';
+  if (ok && lv > 0 && lv < 1) q = qk === 'z' ? qnorm(1 - (1 - lv) / 2) : (R.df > 0 ? qt(1 - (1 - lv) / 2, R.df) : NaN);
+  if (R) R.q = q;
+  $('eq').textContent = ok ? TX.eq[fam](fmt(R.b[0], 3), sgn(R.b[1], 3)) : (R && R.msg) || TX.few;
+  $('eq').classList.toggle('warn', !!(R && R.msg && pts.length >= 2));
+  $('restitle').textContent = TX.res[fam];
+  // stime con l’errore standard accanto, poi le altre quantità
+  const T = TX.rows, cf = [[T.a, 0], [T.b, 1]].map(([k, j]) => `<tr><td>${k}</td><td>${ok ? fmt(R.b[j], 3) : '–'}</td><td>${ok ? fmt(R.se[j], 3) : '–'}</td></tr>`).join('');
+  const rows = [[T.n, String(pts.length)], [T.dev, ok && fmt(R.dev, 3)], [T.dev0, ok && fmt(R.dev0, 3)], [T.df, ok && String(R.df)]];
+  if (fam === 'gamma') rows.push([T.phi, ok && fmt(R.phi, 3)], [T.alpha, ok && fmt(R.alpha, 3)]);
+  const fp = p => p < 0.001 ? (EN ? '< 0.001' : '< 0,001') : '= ' + fmt(p, 3);
+  if (fam === 'pois') rows.push([TX.dispRow, ok && Number.isFinite(R.disp) ? `${fmt(R.disp, 2)} (p ${fp(R.pDisp)})` : '–']);
+  rows.push([TX.inflRow, ok ? String(R.infl.length) : '–']);
+  const over = ok && R.over;
+  $('overbadge').hidden = !over; if (over) $('overbadge').textContent = TX.over(fmt(R.disp, 2), fp(R.pDisp));
+  $('res').innerHTML = `<tr class="hd"><td></td><td>${T.est}</td><td>${T.se}</td></tr>` + cf + rows.map(([k, v]) => `<tr${k === TX.dispRow && over ? ' class="flag"' : ''}><td>${k}</td><td colspan="2">${v || '–'}</td></tr>`).join('');
+  $('undo').disabled = !pts.length;
+  redraw(); drawSteps();
+}
+
+// ================= disegno =================
+const cv = $('plot'); let geo = null, raf = 0;
+const redraw = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; draw(); }); };
+function draw() {
+  const r = cv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (r.width < 2) return;
+  if (cv.width !== Math.round(r.width * d) || cv.height !== Math.round(r.height * d)) { cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d); }
+  const ctx = cv.getContext('2d'); ctx.setTransform(d, 0, 0, d, 0, 0);
+  const YR = F.YR, w = r.width, h = r.height, L = 46, Rm = 12, T = 10, B = 26, pw = w - L - Rm, ph = h - T - B;
+  const X = x => L + (x - XR[0]) / (XR[1] - XR[0]) * pw, Y = y => T + (1 - (y - YR[0]) / (YR[1] - YR[0])) * ph;
+  geo = { L, T, pw, ph, X, Y, ix: px => XR[0] + (px - L) / pw * (XR[1] - XR[0]), iy: py => YR[0] + (1 - (py - T) / ph) * (YR[1] - YR[0]) };
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = '11.5px "IBM Plex Sans", Arial, sans-serif'; ctx.lineWidth = 1; ctx.strokeStyle = C.grid; ctx.fillStyle = C.muted;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let x = XR[0]; x <= XR[1] + 1e-9; x += 1) { const px = Math.round(X(x)) + .5; ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, T + ph); ctx.stroke(); ctx.fillText(String(x), px, T + ph + 6); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const st = F.ystep, y0 = Math.ceil(YR[0] / st - 1e-9) * st;
+  for (let y = y0; y <= YR[1] + 1e-9; y += st) { const py = Math.round(Y(y)) + .5; ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(L + pw, py); ctx.stroke(); ctx.fillText(fmt(Math.abs(y) < 1e-9 ? 0 : y, fam === 'binom' ? 1 : 0), L - 6, py); }
+  // righe y = 0 e y = 1 della logistica, più marcate
+  ctx.strokeStyle = C.muted; ctx.globalAlpha = .6; ctx.beginPath();
+  for (const yy of fam === 'binom' ? [0, 1] : [0]) { const py = Math.round(Y(yy)) + .5; ctx.moveTo(L, py); ctx.lineTo(L + pw, py); }
+  ctx.stroke(); ctx.globalAlpha = 1;
+  ctx.strokeStyle = C.rule; ctx.strokeRect(L + .5, T + .5, pw - 1, ph - 1);
+  const R = fitShown;
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+  if (R && R.b && !R.msg) {
+    const N = 200, xs = Array.from({ length: N + 1 }, (_, j) => XR[0] + (XR[1] - XR[0]) * j / N);
+    // banda di confidenza per la media: η̂(x) ± q·se(η̂(x)), riportata sulla scala di μ con l’inversa del legame
+    if ($('cband').checked && Number.isFinite(R.q)) {
+      const up = [], lo = [];
+      for (const x of xs) { const e = R.b[0] + R.b[1] * x, se = Math.sqrt(Math.max(0, R.V[0] + 2 * x * R.V[1] + x * x * R.V[2])); up.push([X(x), Y(F.inv(e + R.q * se))]); lo.push([X(x), Y(F.inv(e - R.q * se))]); }
+      ctx.fillStyle = C.band; ctx.globalAlpha = .12; ctx.beginPath(); up.forEach(([a, b], i) => i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)); for (let i = lo.length - 1; i >= 0; i--) ctx.lineTo(lo[i][0], lo[i][1]); ctx.closePath(); ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = C.band; ctx.lineWidth = 1.6;
+      for (const arr of [up, lo]) { ctx.beginPath(); arr.forEach(([a, b], i) => i ? ctx.lineTo(a, b) : ctx.moveTo(a, b)); ctx.stroke(); }
+    }
+    ctx.strokeStyle = C.line; ctx.lineWidth = 2.6; ctx.beginPath();
+    xs.forEach((x, i) => { const px = X(x), py = Y(F.inv(R.b[0] + R.b[1] * x)); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }); ctx.stroke();
+  }
+  // anello attorno ai punti con influenza elevata
+  if (R && R.infl && !R.msg) { ctx.strokeStyle = C.infl; ctx.lineWidth = 2.4; for (const i of R.infl) { const p = pts[i]; if (!p) continue; ctx.beginPath(); ctx.arc(X(p[0]), Y(p[1]), 12, 0, 2 * Math.PI); ctx.stroke(); } }
+  // punti: quadratini come nella regressione interattiva; il punto trascinato o sotto il cursore è più grande
+  pts.forEach(([x, y], i) => {
+    const big = i === drag || i === hover, s = big ? 7 : 5.5;
+    ctx.fillStyle = C.pt; ctx.fillRect(X(x) - s, Y(y) - s, 2 * s, 2 * s);
+    ctx.strokeStyle = C.ink; ctx.lineWidth = big ? 2 : 1; ctx.strokeRect(X(x) - s + .5, Y(y) - s + .5, 2 * s - 1, 2 * s - 1);
+  });
+  ctx.restore();
+  if (!pts.length) { ctx.fillStyle = C.muted; ctx.font = '15px "IBM Plex Sans", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(TX.empty, L + pw / 2, T + ph / 2 - 20); }
+}
+
+// ================= grafico dei passi =================
+const sv = $('steps');
+function drawSteps() {
+  if ($('stepsbox').hidden) return;
+  const r = sv.getBoundingClientRect(), d = devicePixelRatio || 1;
+  if (r.width < 2) return;
+  if (sv.width !== Math.round(r.width * d) || sv.height !== Math.round(r.height * d)) { sv.width = Math.round(r.width * d); sv.height = Math.round(r.height * d); }
+  const ctx = sv.getContext('2d'); ctx.setTransform(d, 0, 0, d, 0, 0);
+  const YR = F.YR, w = r.width, h = r.height, L = 46, Rm = 12, T = 8, Bm = 22, pw = w - L - Rm, ph = h - T - Bm;
+  const X = x => L + (x - XR[0]) / (XR[1] - XR[0]) * pw, Y = y => T + (1 - (y - YR[0]) / (YR[1] - YR[0])) * ph;
+  ctx.clearRect(0, 0, w, h);
+  ctx.font = '10.5px "IBM Plex Sans", Arial, sans-serif'; ctx.lineWidth = 1; ctx.strokeStyle = C.grid; ctx.fillStyle = C.muted;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (let x = XR[0]; x <= XR[1] + 1e-9; x += 2) { const px = Math.round(X(x)) + .5; ctx.beginPath(); ctx.moveTo(px, T); ctx.lineTo(px, T + ph); ctx.stroke(); ctx.fillText(String(x), px, T + ph + 5); }
+  ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  const st = fam === 'binom' ? 0.5 : 5;
+  for (let y = Math.ceil(YR[0] / st - 1e-9) * st; y <= YR[1] + 1e-9; y += st) { const py = Math.round(Y(y)) + .5; ctx.beginPath(); ctx.moveTo(L, py); ctx.lineTo(L + pw, py); ctx.stroke(); ctx.fillText(fmt(Math.abs(y) < 1e-9 ? 0 : y, fam === 'binom' ? 1 : 0), L - 5, py); }
+  ctx.strokeStyle = C.rule; ctx.strokeRect(L + .5, T + .5, pw - 1, ph - 1);
+  const msg = t => { ctx.fillStyle = C.muted; ctx.font = 'italic 13px "IBM Plex Sans", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, L + pw / 2, T + ph / 2); };
+  ctx.save(); ctx.beginPath(); ctx.rect(L, T, pw, ph); ctx.clip();
+  const R = fitShown, ok = R && R.b && !R.msg;
+  if (drag >= 0) { ctx.restore(); $('stepshead').textContent = ''; msg(TX.stepsWait); return; }
+  pts.forEach(([x, y]) => { ctx.fillStyle = C.pt; ctx.fillRect(X(x) - 3.5, Y(y) - 3.5, 7, 7); });
+  if (!ok) { ctx.restore(); $('stepshead').textContent = ''; msg(TX.stepsNone); return; }
+  const Bs = iwlsSteps(pts), K = Bs.length - 1, N = 160;
+  const curve = b => { ctx.beginPath(); for (let j = 0; j <= N; j++) { const x = XR[0] + (XR[1] - XR[0]) * j / N, px = X(x), py = Y(F.inv(b[0] + b[1] * x)); j ? ctx.lineTo(px, py) : ctx.moveTo(px, py); } ctx.stroke(); };
+  // passo 0 grigio, passi intermedi tratteggiati sempre più intensi, stima finale a tratto pieno
+  ctx.setLineDash([5, 4]);
+  Bs.forEach((b, k) => { if (k === K) return; ctx.strokeStyle = k === 0 ? C.muted : C.band; ctx.globalAlpha = k === 0 ? .9 : .35 + .55 * k / Math.max(1, K); ctx.lineWidth = 1.4; curve(b); });
+  ctx.setLineDash([]); ctx.globalAlpha = 1;
+  ctx.strokeStyle = C.line; ctx.lineWidth = 2.4; curve(Bs[K]);
+  // etichette accanto alle curve: passo 0, passi intermedi (sulla curva del passo 1) e stima finale, vicino al bordo destro
+  const labs = [{ k: 0, t: TX.lab0, c: C.muted }];
+  if (K >= 2) labs.push({ k: 1, t: TX.labMid, c: C.band });
+  labs.push({ k: K, t: TX.labFin, c: C.line });
+  const xl = XR[0] + (XR[1] - XR[0]) * 0.97;
+  labs.forEach(l => { const b = Bs[l.k]; l.y = Y(F.inv(b[0] + b[1] * xl)) - 8; });   // un po’ sopra la curva
+  // si separano verticalmente le etichette troppo vicine, restando dentro il grafico
+  labs.sort((p, q) => p.y - q.y);
+  const gap = 13, top = T + 8, bot = T + ph - 7;
+  for (let i = 0; i < labs.length; i++) labs[i].y = Math.max(labs[i].y, i ? labs[i - 1].y + gap : top);
+  for (let i = labs.length - 1; i >= 0; i--) labs[i].y = Math.min(labs[i].y, i < labs.length - 1 ? labs[i + 1].y - gap : bot);
+  ctx.font = '600 11px "IBM Plex Sans", Arial, sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  labs.forEach(l => { const xr = L + pw - 8, yy = l.y;
+    ctx.strokeStyle = C.surface; ctx.lineWidth = 3.5; ctx.strokeText(l.t, xr, yy);   // alone chiaro, senza coprire le curve
+    ctx.fillStyle = l.c; ctx.fillText(l.t, xr, yy); });
+  ctx.restore();
+  $('stepshead').textContent = TX.stepsHead(K);
+}
+$('stepsbtn').onclick = () => {
+  const show = $('stepsbox').hidden; $('stepsbox').hidden = !show;
+  $('stepsbtn').textContent = show ? TX.stepsHide : TX.stepsShow; $('stepsbtn').setAttribute('aria-expanded', String(show));
+  drawSteps();
+};
+
+// ================= interazione =================
+function local(e) { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; }
+function nearest(px, py) { let best = -1, bd = 14 * 14; pts.forEach(([x, y], i) => { const dd = (geo.X(x) - px) ** 2 + (geo.Y(y) - py) ** 2; if (dd < bd) { bd = dd; best = i; } }); return best; }
+function inside(px, py) { return px >= geo.L && px <= geo.L + geo.pw && py >= geo.T && py <= geo.T + geo.ph; }
+let pressTimer = 0, downAt = null, moved = false;
+function remove(i) { if (i >= 0) { pts.splice(i, 1); drag = -1; hover = -1; refresh(); } }
+const yLabel = y => fam === 'binom' || fam === 'pois' ? String(y) : fmt(y, 2);
+cv.addEventListener('pointerdown', e => {
+  if (e.button === 2) return;
+  const [px, py] = local(e); if (!geo || !inside(px, py)) return;
+  let i = nearest(px, py);
+  if (i < 0) { pts.push([clampX(geo.ix(px)), snapY(geo.iy(py))]); i = pts.length - 1; }
+  drag = i; moved = false; downAt = [px, py]; cv.setPointerCapture(e.pointerId); cv.classList.add('drag');
+  if (e.pointerType !== 'mouse') { clearTimeout(pressTimer); pressTimer = setTimeout(() => { if (!moved && drag >= 0) { remove(drag); cv.classList.remove('drag'); } }, 650); }
+  refresh();
+});
+cv.addEventListener('pointermove', e => {
+  if (!geo) return; const [px, py] = local(e);
+  $('coord').textContent = inside(px, py) ? `x = ${fmt(geo.ix(px), 2)}; y = ${yLabel(snapY(geo.iy(py)))}` : 'x = –; y = –';
+  if (drag >= 0) {
+    if (downAt && Math.hypot(px - downAt[0], py - downAt[1]) > 4) moved = true;
+    pts[drag] = [clampX(geo.ix(px)), snapY(geo.iy(py))]; refresh();
+  } else { const h = nearest(px, py); if (h !== hover) { hover = h; cv.classList.toggle('over', h >= 0); redraw(); } }
+});
+const end = () => { clearTimeout(pressTimer); if (drag >= 0) { drag = -1; cv.classList.remove('drag'); refresh(); } };
+cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+cv.addEventListener('pointerleave', () => { $('coord').textContent = 'x = –; y = –'; if (hover >= 0) { hover = -1; redraw(); } });
+cv.addEventListener('dblclick', e => { const [px, py] = local(e); remove(nearest(px, py)); });
+cv.addEventListener('contextmenu', e => { e.preventDefault(); const [px, py] = local(e); remove(nearest(px, py)); });
+addEventListener('resize', () => { redraw(); drawSteps(); });
+
+// ================= comandi =================
+// punti di esempio, simulati da un modello noto per ciascuna famiglia
+const EX = { binom: { n: 20, b: [-4, 0.8] }, pois: { n: 20, b: [0.2, 0.25] }, gamma: { n: 20, b: [0.6, 0.17], alpha: 4 } };
+let exSeed = 20030622;
+function example(seed) {
+  setSeed(seed); pts = [];
+  const E = EX[fam];
+  for (let i = 0; i < E.n; i++) {
+    const x = 0.3 + 9.4 * unif(), m = F.inv(E.b[0] + E.b[1] * x);
+    const y = fam === 'binom' ? (unif() < m ? 1 : 0) : fam === 'pois' ? rpois(m) : m * rgamma1(E.alpha) / E.alpha;
+    pts.push([x, snapY(y)]);
+  }
+  drag = -1; hover = -1; refresh();
+}
+function setFam() {
+  fam = radio('fam'); F = FAM[fam];
+  $('famhint').textContent = TX.hint[fam];
+  pts = []; drag = -1; hover = -1; refresh();   // cambiando modello si azzera tutto
+}
+document.querySelectorAll('input[name="fam"]').forEach(r => r.addEventListener('change', setFam));
+$('restart').onclick = () => { pts = []; drag = -1; hover = -1; refresh(); };
+$('example').onclick = () => example(20030622);
+$('randomize').onclick = () => { exSeed = (exSeed * 48271) % 2147483647; example(exSeed); };
+$('undo').onclick = () => { pts.pop(); refresh(); };
+['cband', 'live'].forEach(id => $(id).addEventListener('change', refresh));
+$('conf').addEventListener('input', refresh);
+$('famhint').textContent = TX.hint[fam];
+readColors(); refresh();
+window.__simul = { iwlsSteps, fit, qnorm, qt, get pts() { return pts; }, set pts(v) { pts = v; refresh(); }, get fam() { return fam; }, get R() { return fitShown; } };
+})();
+
+</script>
+<script>(()=>{const s=document.querySelector('.themesel'); if(!s||!window.simulTheme) return; const mark=()=>s.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed', String(b.dataset.t===simulTheme.get()))); s.addEventListener('click',e=>{const b=e.target.closest('button'); if(b){simulTheme.set(b.dataset.t); mark();}}); mark();})();</script>
+<script>
+// salva un’immagine PNG con i grafici visibili disposti come sullo schermo, più titolo, parametri e tabelle dei risultati
+(() => {
+  const btn = document.getElementById('saveimg'); if (!btn) return;
+  const toast = msg => { const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = msg; document.body.appendChild(d); setTimeout(() => d.remove(), 4200); };
+  const visible = el => el && el.offsetParent !== null && el.getBoundingClientRect().width > 0;
+  btn.addEventListener('click', () => {
+    const ov = document.getElementById('ov');
+    const root = ov && !ov.hidden ? ov : (document.getElementById('run') || document.querySelector('.layout'));
+    if (!root || root.hidden) { toast('Prima avvia una simulazione: si salva il quadro dei risultati.'); return; }
+    const cvs = [...root.querySelectorAll('canvas')].filter(visible);
+    if (!cvs.length) { toast('Non ci sono grafici da salvare.'); return; }
+    // anche le finestre di testo e i titoli delle finestre, nella loro posizione
+    const pres = [...root.querySelectorAll('pre')].filter(visible), titles = [...root.querySelectorAll('.wtitle, .htitle')].filter(visible);
+    const R = [...cvs, ...pres, ...titles].map(c => c.getBoundingClientRect());
+    const x0 = Math.min(...R.map(r => r.left)), y0 = Math.min(...R.map(r => r.top)), x1 = Math.max(...R.map(r => r.right)), y1 = Math.max(...R.map(r => r.bottom));
+    const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue('--' + n).trim();
+    const bg = v('bg') || '#fff', ink = v('ink') || '#000', muted = v('muted') || '#666', rule = v('rule') || '#ccc';
+    // testi: titolo, parametri, e righe delle tabelle e dei riepiloghi visibili
+    const h1 = document.querySelector('#title') || document.querySelector('h1'), sub = document.querySelector('#subtitle') || document.querySelector('header p');
+    const lines = [];
+    ['count', 'eq', 'outside', 'ci', 'cov', 'ratio', 'chi'].forEach(id => { const e = document.getElementById(id); if (visible(e) && e.textContent.trim()) lines.push(e.textContent.trim()); });
+    // tabelle in colonne allineate: la prima a sinistra, le altre a destra
+    root.querySelectorAll('table').forEach(tb => { if (!visible(tb) || tb.closest('.freqwrap')) return;
+      const rows = [...tb.querySelectorAll('tr')].map(tr => [...tr.children].map(td => td.textContent.trim())).filter(c => c.some(Boolean)); if (!rows.length) return;
+      const nc = Math.max(...rows.map(r => r.length)), w = Array.from({ length: nc }, (_, j) => Math.max(...rows.map(r => (r[j] || '').length)));
+      lines.push(''); rows.forEach(r => lines.push(w.map((wj, j) => j ? (r[j] || '').padStart(wj) : (r[j] || '').padEnd(wj)).join('   '))); });
+    const s = 2, W = Math.max(x1 - x0, 760), pad = 24, headH = 74, lh = 18, footH = lines.length * lh + 46;
+    const out = document.createElement('canvas'); out.width = (W + 2 * pad) * s; out.height = (headH + (y1 - y0) + footH + pad) * s;
+    const ctx = out.getContext('2d'); ctx.scale(s, s);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, out.width, out.height);
+    ctx.fillStyle = ink; ctx.font = '500 21px "IBM Plex Serif", Georgia, serif'; ctx.textBaseline = 'top';
+    ctx.fillText(h1 ? h1.textContent.trim() : document.title, pad, pad - 4, W);
+    ctx.fillStyle = muted; ctx.font = '13px "IBM Plex Sans", Arial, sans-serif';
+    if (sub) ctx.fillText(sub.textContent.trim(), pad, pad + 26, W);
+    ctx.strokeStyle = rule; ctx.beginPath(); ctx.moveTo(pad, headH - 6); ctx.lineTo(pad + W, headH - 6); ctx.stroke();
+    cvs.forEach((c, i) => { const r = R[i]; try { ctx.drawImage(c, pad + r.left - x0, headH + r.top - y0, r.width, r.height); } catch (e) {} });
+    pres.forEach((pe, i) => { const r = R[cvs.length + i], X = pad + r.left - x0, Y = headH + r.top - y0, ls = pe.textContent.replace(/\n+$/, '').split('\n'), n = Math.max(1, Math.floor((r.height - 12) / 15));
+      ctx.save(); ctx.beginPath(); ctx.rect(X, Y, r.width, r.height); ctx.clip(); ctx.fillStyle = v('textbg') || bg; ctx.fillRect(X, Y, r.width, r.height);
+      ctx.fillStyle = ink; ctx.font = '11.5px "IBM Plex Mono", Menlo, Consolas, monospace'; ctx.textBaseline = 'top';
+      const show = ls.length > n ? [...ls.slice(0, Math.min(14, n - 6)), '   …', ...ls.slice(-(n - Math.min(14, n - 6) - 1))] : ls;
+      show.forEach((l, j) => ctx.fillText(l, X + 10, Y + 8 + j * 15)); ctx.restore(); });
+    titles.forEach((el, i) => { const r = R[cvs.length + pres.length + i], c = el.cloneNode(true); c.querySelectorAll('.tabs, button').forEach(b => b.remove());
+      ctx.fillStyle = ink; ctx.font = '600 13px "IBM Plex Sans", Arial, sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(c.textContent.trim(), pad + r.left - x0 + 10, headH + r.top - y0 + r.height / 2, r.width - 20); ctx.textBaseline = 'top'; });
+    let y = headH + (y1 - y0) + 18;
+    ctx.fillStyle = ink; ctx.font = '12.5px "IBM Plex Mono", Menlo, Consolas, monospace';
+    lines.forEach(l => { ctx.fillText(l, pad, y, W); y += lh; });
+    const d = new Date(), p2 = n => String(n).padStart(2, '0');
+    ctx.fillStyle = muted; ctx.font = '11.5px "IBM Plex Sans", Arial, sans-serif';
+    ctx.fillText(`Simul2000 · Simulazioni in Statistica · ${d.toLocaleDateString('it-IT')} ${p2(d.getHours())}:${p2(d.getMinutes())}`, pad, y + 6);
+    const name = `simul2000_${(location.pathname.split('/').pop() || 'grafico').replace(/\.html?$/, '').replace(/^simul_/, '')}_${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}.png`;
+    if (/claude/i.test(location.hostname)) { toast('Nell’anteprima su claude.ai il salvataggio non è permesso: funziona aprendo le pagine dalla cartella del programma.'); return; }
+    out.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); toast('Immagine salvata: ' + name); }, 'image/png');
+  });
+})();
+</script>
+<script>(()=>{ // nell’anteprima su claude.ai ogni pagina è pubblicata a parte: i collegamenti puntano alle pagine pubblicate
+  if (!/claude/i.test(location.hostname)) return; const A = id => 'https://claude.ai/artifact/' + id;
+  const h = document.getElementById('homelink'), l = document.getElementById('langlink');
+  if (h) { h.href = A('BCLMYMGyTLT6g9K4GZN3cT'); h.target = '_blank'; h.rel = 'noopener'; }
+})();</script>
+<script id="langmemo">(()=>{ // ricorda l’ultima lingua usata (memoria locale del browser, nessun cookie)
+  const K = 'simul2000-lang', L = document.documentElement.lang === 'en' ? 'en' : 'it';
+  try { localStorage.setItem(K, L); } catch (e) {}
+  const a = document.getElementById('langlink');
+  if (a) a.addEventListener('click', () => { try { localStorage.setItem(K, L === 'en' ? 'it' : 'en'); } catch (e) {} });
+})();</script>
+</body>
+</html>
